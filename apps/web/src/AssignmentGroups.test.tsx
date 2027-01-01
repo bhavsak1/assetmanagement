@@ -5,13 +5,13 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { SettingsPage } from './Settings'
 import { t } from './i18n'
 
-const db = vi.hoisted(() => ({ groups: [] as unknown[], people: [] as unknown[], save: vi.fn() }))
+const db = vi.hoisted(() => ({ groups: [] as unknown[], people: [] as unknown[], rules: [] as unknown[], setting: [] as unknown[], save: vi.fn() }))
 
 vi.mock('./supabase', () => {
   const chain = (table: string) => {
     const q: Record<string, unknown> = {}
     for (const m of ['select', 'eq', 'is', 'order']) q[m] = () => q
-    q.then = (resolve: (v: unknown) => void) => resolve({ data: table === 'assignment_group' ? db.groups : [], error: null })
+    q.then = (resolve: (v: unknown) => void) => resolve({ data: ({ assignment_group: db.groups, ticket_rule: db.rules, ticket_setting: db.setting } as Record<string, unknown[]>)[table] ?? [], error: null })
     return q
   }
   const rpc = (name: string, args: unknown) =>
@@ -39,6 +39,8 @@ beforeEach(() => {
     { assignment_group_id: 'g1', user_id: 'meera', role: 'backup', display_name: 'Meera' },
     { assignment_group_id: 'g1', user_id: 'gone', role: 'member', display_name: null },
   ]
+  db.rules = []
+  db.setting = []
   db.save.mockReset().mockReturnValue({ data: 'g1', error: null })
 })
 afterEach(() => {
@@ -98,4 +100,19 @@ test('a new group needs a name; a used name is explained', async () => {
   db.save.mockReturnValue({ data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "assignment_group_name_uq"' } })
   await save()
   expect(container.querySelector('[role="alert"]')?.textContent).toBe(g.errors.duplicate)
+})
+
+test('a group that a rule or the default uses cannot be switched off', async () => {
+  db.rules = [{ assignment_group_id: 'g1' }, { assignment_group_id: 'g1' }]
+  db.setting = [{ default_group_id: 'g1' }]
+  await render(true)
+  expect(field<HTMLInputElement>('active').disabled).toBe(true)
+  expect(container.textContent).toContain('2 ticket rules and the default use this group')
+  await act(async () => [...container.querySelectorAll('button')].find((b) => b.textContent!.startsWith('Stores'))!.click())
+  expect(field<HTMLInputElement>('active').disabled).toBe(false)
+  expect(container.textContent).toContain(g.activeHint)
+  // A rule made meanwhile by someone else: the database refuses, and the form says why.
+  db.save.mockReturnValue({ data: null, error: { code: '23503', message: 'a ticket rule or the default uses this group' } })
+  await save()
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(g.errors.inUse)
 })

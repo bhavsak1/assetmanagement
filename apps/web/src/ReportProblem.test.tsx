@@ -54,7 +54,7 @@ beforeEach(() => {
   db.results = {
     asset_view: { data: [asset], error: null },
     location: { data: [{ id: 'l1', parent_id: null, name: 'Pune' }, { id: 'l2', parent_id: 'l1', name: 'Plant 1' }], error: null },
-    ticket: { data: [{ ticket_no: 132 }], error: null },
+    ticket: { data: [{ ticket_no: 132, assignment_group: { name: 'Pune mechanical' } }], error: null },
     ticket_detail: ({ p_ticket_id }: { p_ticket_id: string }) => ({ data: tickets.filter((x) => x.id === p_ticket_id), error: null }),
     raise_ticket: { data: 't132', error: null },
   }
@@ -103,7 +103,18 @@ test('a breakdown: the asset on top, limits on the boxes, then Sent as T-132 wit
     [r.openTicket, '/tickets/t132'],
   ])
   expect(container.querySelector('form')).toBeNull()
-  // Rules pick the group in 12.7 and alerts come in 12.9: nothing may promise them yet.
+  expect(container.textContent).toContain('Pune mechanical has it now.')
+  // Alerts come in 12.9: nothing may promise them yet.
+  expect(container.textContent).not.toMatch(/alert/i)
+})
+
+test('no rule fitted: it says that no group has it yet', async () => {
+  db.results.ticket = { data: [{ ticket_no: 132, assignment_group: null }], error: null }
+  await render()
+  await fill('title', 'Makes a loud noise')
+  await send()
+  expect(container.querySelector('h1')!.textContent).toBe('Sent as T-132')
+  expect(container.textContent).toContain(r.sentNoGroup)
   expect(container.textContent).not.toMatch(/has it now|alert/i)
 })
 

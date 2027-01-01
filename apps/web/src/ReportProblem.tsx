@@ -29,7 +29,7 @@ export function ReportProblemPage({ canReport }: { canReport: boolean }) {
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
-  const [sent, setSent] = useState<{ id: string; no?: number }>()
+  const [sent, setSent] = useState<{ id: string; no?: number; group?: string | null }>()
 
   useEffect(() => {
     let live = true
@@ -70,9 +70,11 @@ export function ReportProblemPage({ canReport }: { canReport: boolean }) {
     setError(undefined)
     const { data: id, error } = await supabase.rpc('raise_ticket', { p_asset_id: assetId, p_ticket_type: kind, p_title: title, p_details: details })
     if (id && !error) {
-      // The ticket is there now. If its number cannot be read, that is not a failed send.
-      const { data } = await supabase.from('ticket').select('ticket_no').eq('id', id)
-      setSent({ id, no: data?.[0]?.ticket_no })
+      // The ticket is there now. If its number and group cannot be read, that is not a failed send.
+      const { data } = await supabase.from('ticket').select('ticket_no, assignment_group(name)').eq('id', id)
+      const row = data?.[0]
+      // The rules picked the group (12.7). Null: none fitted.
+      setSent({ id, no: row?.ticket_no, group: row && (row.assignment_group?.name ?? null) })
     } else setError(reportError(error ?? {}))
     setBusy(false)
     sending.current = false
@@ -99,7 +101,7 @@ export function ReportProblemPage({ canReport }: { canReport: boolean }) {
           <h1 tabIndex={-1} ref={(el) => el?.focus()}>
             {heading}
           </h1>
-          <p>{r.sentLine}</p>
+          <p>{sent.group === undefined ? r.sentLine : sent.group === null ? r.sentNoGroup : r.sentGroup.replace('{group}', sent.group)}</p>
           {/* replace: Back on the phone must not open an empty form. */}
           <div className="ticket-actions">
             <Link className="btn" to={back} replace>

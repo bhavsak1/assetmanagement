@@ -205,6 +205,13 @@ select id, id, 'row' from public.tenant where id in ('00000000-0000-0000-0000-00
 insert into public.assignment_group_member (tenant_id, assignment_group_id, user_id, role)
 select id, id, ('00000000-0000-0000-0000-0000000' || right(id::text, 1) || '0001')::uuid, 'lead'
 from public.tenant where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+-- 12.7: one rule and the default row per tenant.
+delete from public.ticket_rule;
+delete from public.ticket_setting;
+insert into public.ticket_rule (tenant_id, sort_order, assignment_group_id)
+select id, 1, id from public.tenant where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into public.ticket_setting (tenant_id)
+select id from public.tenant where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 -- 12.3: one ticket per tenant with one timeline row.
 insert into public.ticket (id, tenant_id, ticket_no, ticket_type, asset_id, title, priority)
 select id, tenant_id, 999999, 'request', id, 'row', 'low' from public.asset where name in ('a-row', 'b-row');

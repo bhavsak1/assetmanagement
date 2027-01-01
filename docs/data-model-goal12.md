@@ -1,6 +1,6 @@
 # Goal 12 design: tickets (stories 12.0 to 12.14)
 
-**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.6 (status in `stories-tracker.md`). This is the first Phase 2 goal.
+**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.7 (status in `stories-tracker.md`). This is the first Phase 2 goal.
 
 **Goal:** a ServiceNow-like ticket system tied to assets. A service close to its due date opens one ticket in the right group. The lead gives it to an engineer, the engineer finishes it on a phone, and the service history and next due date update once. Breakdowns and requests follow the same path.
 
@@ -44,7 +44,7 @@ Assigning an **engineer** by availability was in the first request. It is later 
 
 | # | Story | Question | Lean |
 |---|---|---|---|
-| L1 | 12.2 | Who may change groups, rules and SLA | Tenant Admin and Plant Manager. Planner and Auditor can look. Groups: **confirmed by the owner, 1 Jan 2027** |
+| L1 | 12.2 | Who may change groups, rules and SLA | Tenant Admin and Plant Manager. Planner and Auditor can look. Groups and rules: **confirmed by the owner, 1 Jan 2027**. SLA: to confirm in 12.10 |
 | L2 | 12.8 | A weekly service with 7 days' lead always has a ticket open | The ticket never opens earlier than half the interval before the due date (weekly: 3 days) |
 | L3 | 12.9 | Can a person turn ticket emails off | The existing email switch covers both, renamed "Email me alerts and tickets" |
 | L4 | 12.10 | A member leaves the company with open tickets | The job puts them back to New in the same group and alerts the lead |
@@ -71,8 +71,12 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L25 | 12.6 | Backup after an undo | Can be used once more (follows L8) |
 | L26 | 12.6 | Who reads "What was done" on the timeline | For a repair, everybody who sees the ticket. For a planned service, only people with `service_record.view` |
 | L27 | 12.6 | Files in the Finish dialog | Kept, as in Record completion, for people with `service_record.create`. The drawing has none |
+| L28 | 12.7 | A switched-off rule and an inactive group | It may keep that group. It cannot be switched on until the group is active again or another one is picked |
+| L29 | 12.7 | Where a new rule goes | Last, just above the default. An admin moves it up. An edit keeps its place |
+| L30 | 12.7 | An asset with no location or no criticality | It never fits a rule that names one. It goes to a later rule or the default |
+| L31 | 12.7 | What the service count includes | Services that are not paused, and only those the person may see. No count for someone without the right to see services or assets |
 
-L6 to L19: **confirmed by the owner, 1 Jan 2027**. L20 to L27: to confirm with the 12.6 review.
+L6 to L31: **confirmed by the owner, 1 Jan 2027**.
 
 ## 2. Facts checked in the code (1 Jan 2027)
 
@@ -181,12 +185,21 @@ As built in 12.3:
 | Table | Columns |
 |---|---|
 | `ticket_rule` | `sort_order`, `is_active`, conditions `ticket_type`, `category_id`, `location_id`, `criticality`, `obligation_type` (null means any), result `assignment_group_id`, `lead_days` (0 to 365, planned only, null means the default) |
-| `ticket_setting` | One row per tenant: `default_group_id`, `default_lead_days` (7), `auto_create_from date` (12.8, null means off), six SLA hour columns (12.10, T1). No row means the defaults |
+| `ticket_setting` | One row per tenant: `default_group_id`, `default_lead_days` (7). No row means the defaults. Not there yet: `auto_create_from date` (added in 12.8, null means off) and six SLA hour columns (added in 12.10, T1) |
 
 - `private.match_ticket_rule(tenant, type, asset, obligation_type)` returns the first active match in `sort_order`, else the default. Category and location match their children too.
 - The default is the bottom row of the screen. It is a setting, so it cannot be deleted or reordered.
 - Before saving, the screen shows how many live services the rule matches now.
 - A rule change affects new tickets only.
+
+As built in 12.7 (migrations `12_7_ticket_rule` and `12_7_raise_by_rule`, tests in `12_7_ticket_rules.test.sql`):
+
+- **The match always gives one row:** `rule_id` (null: no rule fitted), `assignment_group_id` (null: no default either) and `lead_days` (the rule's, else the default, else 7). It is granted to nobody and takes the tenant as an argument, so the 12.8 job can call it.
+- **Planned only:** `obligation_type` and `lead_days` are refused on a breakdown or request rule. A rule for any type with a service type fits planned tickets only.
+- **`raise_ticket`** writes `to` (the group) and `rule_id` in the `opened` event. Someone who only raises tickets sees on the timeline that a rule chose the group, not what the rule says.
+- **Groups in use:** two triggers keep an active rule and the default on an active group, from both sides. The refusals are 23514 (the group is not active) and 23503 (the group is in use).
+- **Order:** `swap_ticket_rules(upper, lower)` changes two neighbours under a lock per tenant. If they are no longer neighbours, because someone else moved a rule, it is refused and the list reloads.
+- **The count** is the rule's own matches. The screen says that a higher rule may take some of them.
 
 ### 4.5 Later tables
 
@@ -278,7 +291,7 @@ New domains, seeded as data: `ticket` (view, create, work, manage) and `ticket_c
 | Finish and Record completion at the same moment | One record, one closed ticket | 12.6 |
 | Undo on a fixed-date service whose earlier completion was early | The due date returns to the ticket's due date, not a period before it | 12.6 |
 | Undo after the next ticket opened | The next one is cancelled, the old one reopens | 12.6 |
-| No rule and no default group | The ticket waits in Unassigned, managers are told | 12.7 |
+| No rule and no default group | The ticket waits in Unassigned (12.7), managers are told (12.9) | 12.7, 12.9 |
 | Job runs twice, or beside "Open ticket" | One ticket | 12.8 |
 | Asset retired, then brought back | The ticket is cancelled, then reopened for the same date | 12.8 |
 | Switch turned on with old overdue services | No tickets for them | 12.8 |
@@ -309,7 +322,7 @@ Order and review points are in `stories-tracker.md`, Goal 12. This table says wh
 | 12.13 | §9, with an eval set as 10.3 | Wrong names, unsupported asks, AI off |
 | 12.14 | Tickets in `scripts/demo-tenant.sql` | Re-run makes no doubles |
 
-Until 12.7, a raised ticket has no group unless a manager picks one. Until 12.9, nobody is alerted. So auto-create stays off on staging until 12.9 is in.
+A raised ticket that fits no rule, in a company with no default group, has no group until someone moves it. Until 12.9, nobody is alerted. So auto-create stays off on staging until 12.9 is in.
 
 ## 13. Not in Goal 12
 
