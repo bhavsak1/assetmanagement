@@ -623,6 +623,11 @@ td.actions {
   font-size: var(--text-sm);
 }
 
+/* 12.2: a list heading inside a form. Screens: Assignment groups. */
+.legend {
+  margin-top: var(--space-6);
+}
+
 fieldset.set {
   border: 0;
   padding: 0;

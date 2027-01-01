@@ -67,9 +67,9 @@ insert into public.tenant_entitlement (tenant_id, feature_code, limit_value) val
 
 -- STARTER GROUPS AND ROLE TEST USERS (story 1.6). Test values, not real accounts.
 -- Both test tenants get the starter groups, as provisioning will do. One user per starter group per tenant:
---   email:    <role>.<a|b>@example.com, role in admin, plant, planner, tech, auditor
+--   email:    <role>.<a|b>@example.com, role in admin, plant, planner, tech, auditor, reporter
 --   password: assetly-local-test
---   id:       00000000-0000-0000-0000-0000000<a|b>000<1..5>, in the role order above
+--   id:       00000000-0000-0000-0000-0000000<a|b>000<1..6>, in the role order above
 -- test.user and test.user2 keep no groups: the 1.3 and 1.4 tests start them from nothing.
 select private.seed_starter_groups(id) from public.tenant where slug in ('test-tenant-a', 'test-tenant-b');
 
@@ -84,7 +84,7 @@ begin
     from (values ('00000000-0000-0000-0000-00000000000a'::uuid, 'a'),
                  ('00000000-0000-0000-0000-00000000000b'::uuid, 'b')) t (id, suffix)
     cross join (values (1, 'tenant_admin', 'admin'), (2, 'plant_manager', 'plant'), (3, 'planner', 'planner'),
-                       (4, 'technician', 'tech'), (5, 'auditor', 'auditor')) g (n, code, login)
+                       (4, 'technician', 'tech'), (5, 'auditor', 'auditor'), (6, 'reporter', 'reporter')) g (n, code, login)
   loop
     insert into auth.users (
       instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,

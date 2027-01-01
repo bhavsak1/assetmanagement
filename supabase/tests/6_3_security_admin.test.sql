@@ -56,7 +56,7 @@ select ok(not has_function_privilege('anon', 'public.security_members()', 'execu
 select tests.act_as('00000000-0000-0000-0000-0000000a0002', '00000000-0000-0000-0000-00000000000a');
 select is_empty($$select * from public.security_members()$$, 'members: nothing without users_security.view');
 select tests.act_as('00000000-0000-0000-0000-0000000a0005', '00000000-0000-0000-0000-00000000000a');
-select is((select count(*) from public.security_members()), 6::bigint, 'members: view lists the six members of A');
+select is((select count(*) from public.security_members()), 7::bigint, 'members: view lists the seven members of A');
 select ok(not exists (select 1 from public.security_members() where email = 'test.user2@example.com'),
   'members: a member of B only never shows');
 select is((select display_name from public.security_members() where user_id = '00000000-0000-0000-0000-0000000000a1'),

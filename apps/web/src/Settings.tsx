@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { AssignmentGroupsTab } from './AssignmentGroups'
 import { formatDate, showDateTime, showNumber, type Fmt } from './format'
 import { t } from './i18n'
 import { supabase } from './supabase'
@@ -297,9 +298,9 @@ const localeName = (l: string) => {
   }
 }
 
-export function SettingsPage({ tenantId, canView, canManage, canViewAi = false }: { tenantId: string; canView: boolean; canManage: boolean; canViewAi?: boolean }) {
+export function SettingsPage({ tenantId, canView, canManage, canViewAi = false, canViewGroups = false, canManageGroups = false }: { tenantId: string; canView: boolean; canManage: boolean; canViewAi?: boolean; canViewGroups?: boolean; canManageGroups?: boolean }) {
   const [settings, setSettings] = useState<Settings>()
-  const [tab, setTab] = useState<'general' | 'ai'>('general')
+  const [tab, setTab] = useState<'general' | 'groups' | 'ai'>()
   // null from ai_usage() means no right or no AI add-on: no tab (10.2).
   const [usage, setUsage] = useState<AiUsage | null>(null)
   const [error, setError] = useState<string>()
@@ -334,7 +335,9 @@ export function SettingsPage({ tenantId, canView, canManage, canViewAi = false }
       live = false
     }
   }, [tenantId, canViewAi])
-  const shown = usage && canViewAi ? tab : 'general'
+  // A Planner may see the groups but not the tenant settings (12.2), so each tab has its own right.
+  const tabs = ([['general', canView], ['groups', canViewGroups], ['ai', usage && canViewAi]] as const).flatMap(([k, on]) => (on ? [k] : []))
+  const shown = tabs.find((k) => k === tab) ?? tabs[0] ?? 'general'
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -384,15 +387,16 @@ export function SettingsPage({ tenantId, canView, canManage, canViewAi = false }
           <span className="muted">{t.settings.subtitle}</span>
         </div>
       </div>
-      {usage && canViewAi && (
+      {tabs.some((k) => k !== 'general') && (
         <div className="tabs" role="tablist">
-          {(['general', 'ai'] as const).map((k) => (
+          {tabs.map((k) => (
             <button key={k} type="button" role="tab" aria-selected={shown === k} className={shown === k ? 'on' : ''} onClick={() => setTab(k)}>
               {t.settings.tabs[k]}
             </button>
           ))}
         </div>
       )}
+      {shown === 'groups' && <AssignmentGroupsTab key={tenantId} canManage={canManageGroups} />}
       {shown === 'ai' && usage && <AiUsageTab usage={usage} tenant={settings} />}
       {shown === 'general' && !canView && <p className="muted">{t.settings.noAccess}</p>}
       {error && (
