@@ -15,6 +15,8 @@ import { MaintenancePage } from './Maintenance'
 import { NotificationBell, NotificationsPage } from './Notifications'
 import { SettingsPage } from './Settings'
 import { SecurityPage } from './Security'
+import { TicketPage } from './Ticket'
+import { TicketsPage } from './Tickets'
 import { AccountMenu, readCollapsed, TopSearch, writeCollapsed } from './TopBar'
 import { VendorsPage } from './Vendors'
 import { TenantFmt } from './format'
@@ -82,7 +84,7 @@ async function hasAiAddon(): Promise<boolean> {
 
 // Sidebar groups and order follow docs/assetly-screens.html. Each item's route is /<key>.
 const navGroups = [
-  { group: 'operate', items: ['dashboard', 'assets', 'maintenance', 'locations'] },
+  { group: 'operate', items: ['dashboard', 'assets', 'tickets', 'maintenance', 'locations'] },
   { group: 'manage', items: ['vendors', 'coverage', 'categories', 'import'] },
   { group: 'intelligence', items: ['insights'] },
   { group: 'admin', items: ['security', 'settings'] },
@@ -90,7 +92,7 @@ const navGroups = [
 
 type User = { id: string; email?: string }
 
-function Shell({ companies, tenantId, user, canImport, canAsk, canSearch }: { companies: Company[]; tenantId: string; user: User; canImport: boolean; canAsk: boolean; canSearch: boolean }) {
+function Shell({ companies, tenantId, user, canImport, canTickets, canAsk, canSearch }: { companies: Company[]; tenantId: string; user: User; canImport: boolean; canTickets: boolean; canAsk: boolean; canSearch: boolean }) {
   const navigate = useNavigate()
   // One tenant settings read for the formatters (11.1 d), again after a company switch.
   const tenant = useTenant(tenantId)
@@ -152,7 +154,7 @@ function Shell({ companies, tenantId, user, canImport, canAsk, canSearch }: { co
             <div className="nav-heading">
               <span className="nav-label">{t.nav.groups[group]}</span>
             </div>
-            {items.filter((key) => canImport || key !== 'import').map((key) => (
+            {items.filter((key) => (canImport || key !== 'import') && (canTickets || key !== 'tickets')).map((key) => (
               // Collapsed, the label stays in the link for screen readers and shows as a tooltip.
               <NavLink key={key} to={`/${key}`} title={collapsed ? t.nav[key] : undefined}>
                 <Icon name={key} />
@@ -463,7 +465,7 @@ export function App() {
 
   let signedIn = null
   if (session && companies) {
-    if (tenantId) signedIn = <Shell companies={companies} tenantId={tenantId} user={session.user} canSearch={can('asset_core', 'view')} canImport={can('excel_import', 'run') || can('excel_import', 'review')} canAsk={can('insights_query', 'ask')} />
+    if (tenantId) signedIn = <Shell companies={companies} tenantId={tenantId} user={session.user} canSearch={can('asset_core', 'view')} canTickets={can('ticket', 'view')} canImport={can('excel_import', 'run') || can('excel_import', 'review')} canAsk={can('insights_query', 'ask')} />
     else if (companies.length === 0) signedIn = <NoAccess />
     else signedIn = <ChooseCompany companies={companies} failed={pickFailed} onPick={pick} />
   }
@@ -493,6 +495,8 @@ export function App() {
         />
         <Route path="/assets/new" element={<AssetFormPage tenantId={tenantId ?? ''} can={can} />} />
         <Route path="/assets/:assetId/edit" element={<AssetFormPage tenantId={tenantId ?? ''} can={can} />} />
+        <Route path="/tickets" element={<TicketsPage />} />
+        <Route path="/tickets/:ticketId" element={<TicketPage can={can} />} />
         <Route path="/maintenance" element={<MaintenancePage tenantId={tenantId ?? ''} can={can} />} />
         <Route path="/categories" element={<CategoriesPage tenantId={tenantId ?? ''} canManage={can('category_config', 'manage')} />} />
         <Route path="/vendors" element={<VendorsPage tenantId={tenantId ?? ''} can={can} />} />

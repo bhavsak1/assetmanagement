@@ -1,6 +1,6 @@
 # Goal 12 design: tickets (stories 12.0 to 12.14)
 
-**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 and 12.3 (status in `stories-tracker.md`). This is the first Phase 2 goal.
+**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.4 (status in `stories-tracker.md`). This is the first Phase 2 goal.
 
 **Goal:** a ServiceNow-like ticket system tied to assets. A service close to its due date opens one ticket in the right group. The lead gives it to an engineer, the engineer finishes it on a phone, and the service history and next due date update once. Breakdowns and requests follow the same path.
 
@@ -58,8 +58,12 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L12 | 12.3 | What the reporter needs to cancel or comment | `ticket.create`, so someone who lost that right only looks. Every action also needs `ticket.view` |
 | L13 | 12.3 | Comments on a done or cancelled ticket | Allowed |
 | L14 | 12.3 | One timeline line per action, but a refusal can hand over to the backup | Two lines and two events: `refused` by the person, then `backup` by the system (§7 lists both, and 12.1 draws both) |
+| L15 | 12.4 | Finished tickets in the list | The four views show open tickets only. Done and Cancelled come through the Status filter |
+| L16 | 12.4 | What "Mine" means | Assigned to me, or reported by me |
+| L17 | 12.4 | What "Unassigned" means | Open tickets with nobody on them, also those with no group yet |
+| L18 | 12.4 | First view and order | The list opens on Mine. High priority first, then the oldest; finished tickets newest first |
 
-L6 to L14: **confirmed by the owner, 1 Jan 2027**.
+L6 to L14: **confirmed by the owner, 1 Jan 2027**. L15 to L18 are used in 12.4 and wait for the owner.
 
 ## 2. Facts checked in the code (1 Jan 2027)
 

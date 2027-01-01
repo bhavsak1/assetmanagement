@@ -519,7 +519,7 @@ function ActionDialog(props: {
 }
 
 // 11.3: secondary actions behind one button. Closes on a pick, outside click or Esc; focus stays on the button.
-function More({ children }: { children: ReactNode }) {
+export function More({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
