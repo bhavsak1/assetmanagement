@@ -44,7 +44,7 @@ Assigning an **engineer** by availability was in the first request. It is later 
 
 | # | Story | Question | Lean |
 |---|---|---|---|
-| L1 | 12.2 | Who may change groups, rules and SLA | Tenant Admin and Plant Manager. Planner and Auditor can look |
+| L1 | 12.2 | Who may change groups, rules and SLA | Tenant Admin and Plant Manager. Planner and Auditor can look. Groups: **confirmed by the owner, 1 Jan 2027** |
 | L2 | 12.8 | A weekly service with 7 days' lead always has a ticket open | The ticket never opens earlier than half the interval before the due date (weekly: 3 days) |
 | L3 | 12.9 | Can a person turn ticket emails off | The existing email switch covers both, renamed "Email me alerts and tickets" |
 | L4 | 12.10 | A member leaves the company with open tickets | The job puts them back to New in the same group and alerts the lead |
@@ -82,7 +82,7 @@ Fixed system codes (a check), like asset status. Open means new, assigned, in_pr
 | Raise | `ticket.create` | Breakdown or request on a live asset in scope. Planned tickets come from the job or "Open ticket" |
 | Assign | `ticket.manage`, or the lead or backup of the ticket's group with `ticket.work` | To a member of that group who passes `user_can(..., 'ticket', 'work', asset)` |
 | Take | A group member with `ticket.work` | Only from new |
-| Move to another group | As assign | Back to new, respond clock restarts |
+| Move to another group | Anyone with `ticket.work` or `ticket.manage`, in the group or not (owner, 1 Jan 2027) | Needs a reason. Back to new with no assignee, respond clock restarts. A Reporter cannot move a ticket |
 | Start, hold, resume | The assignee, or as assign | Hold needs a reason |
 | Refuse | The assignee | Needs a reason. §3.1 |
 | Finish | The assignee, or as assign | Plus the right the record needs (§5) |
@@ -188,7 +188,7 @@ BL-1 (background jobs monitor) must cover this job too.
 
 | Event | In-app | Email |
 |---|---|---|
-| `ticket.opened` | Lead | Yes |
+| `ticket.opened`, and a move to another group | Lead of the group it is now in | Yes |
 | `ticket.assigned` | Assignee, unless they took it | Yes |
 | `ticket.refused` | Lead | Yes |
 | `ticket.backup` | Backup and lead | Yes |
@@ -197,6 +197,7 @@ BL-1 (background jobs monitor) must cover this job too.
 
 - The action puts the recipients in the outbox payload. `fan_out_events` checks each with `user_can(..., 'ticket', 'view', asset)` and writes `notification` rows with domain `ticket`.
 - **Grouping:** the fan-out attaches each alert to the person's pending `ticket_email` row, or makes one. `/jobs/email` sends it on the existing 15-minute schedule. Those alerts get `emailed_on` at once, so the daily summary does not repeat them.
+- **Later:** telling every member of the group when a ticket has no assignee. Skipped for now because of the email limit below (owner, 1 Jan 2027).
 - **Volume:** the Resend free plan was 100 emails a day when chosen (data-model-goal9.md §6). Check the plan before pilots.
 
 ## 8. Vendor email (12.11)

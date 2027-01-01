@@ -791,14 +791,14 @@ draw();
 </div>
 <div class="spacer"></div>
 <div class="ticket-actions">
-<div class="more" data-role="Lead" data-status="New Assigned Refused In_progress On_hold">
+<div class="more" data-role="Engineer Lead" data-status="New Assigned Refused In_progress On_hold">
 <button class="btn" type="button" aria-expanded="false" data-more>More <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
 <div class="more-menu card" hidden>
-<button class="menu-item" type="button" data-dialog="d-assign" data-status="In_progress On_hold">Reassign</button>
+<button class="menu-item" type="button" data-dialog="d-assign" data-role="Lead" data-status="In_progress On_hold">Reassign</button>
 <button class="menu-item" type="button" data-dialog="d-move">Move to another group</button>
-<button class="menu-item" type="button" data-dialog="d-edit">Change title or priority</button>
-<button class="menu-item" type="button" data-go="VendorEmail">Email vendor</button>
-<button class="menu-item danger" type="button" data-dialog="d-cancel">Cancel ticket</button>
+<button class="menu-item" type="button" data-role="Lead" data-dialog="d-edit">Change title or priority</button>
+<button class="menu-item" type="button" data-role="Lead" data-go="VendorEmail">Email vendor</button>
+<button class="menu-item danger" type="button" data-role="Lead" data-dialog="d-cancel">Cancel ticket</button>
 </div>
 </div>
 <button class="btn" type="button" data-role="Engineer" data-status="Assigned In_progress On_hold" data-go="VendorEmail">Email vendor</button>
@@ -870,6 +870,7 @@ draw();
 <h2>Move T-127 to another group</h2>
 <p class="muted">The ticket goes back to New and the respond time starts again.</p>
 <label class="field">Group<select><option>Pune electrical</option><option>Nashik utilities</option><option>IT support</option></select></label>
+<label class="field">Reason (required)<textarea rows="3"></textarea></label>
 <div class="page-head"><div class="spacer"></div><button class="btn" type="button" data-close>Close</button><button class="btn btn-main" type="button" data-set="status:New">Move</button></div>
 </div></div>
 <div class="overlay" id="d-edit" hidden><div class="card dialog" role="dialog" aria-modal="true" aria-label="Change title or priority">
