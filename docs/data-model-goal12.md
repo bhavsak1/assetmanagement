@@ -44,7 +44,7 @@ Assigning an **engineer** by availability was in the first request. It is later 
 
 | # | Story | Question | Lean |
 |---|---|---|---|
-| L1 | 12.2 | Who may change groups, rules and SLA | Tenant Admin and Plant Manager. Planner and Auditor can look. Groups: **confirmed by the owner, 1 Jan 2027**. Rules: built this way in 12.7, to confirm with its review |
+| L1 | 12.2 | Who may change groups, rules and SLA | Tenant Admin and Plant Manager. Planner and Auditor can look. Groups and rules: **confirmed by the owner, 1 Jan 2027**. SLA: to confirm in 12.10 |
 | L2 | 12.8 | A weekly service with 7 days' lead always has a ticket open | The ticket never opens earlier than half the interval before the due date (weekly: 3 days) |
 | L3 | 12.9 | Can a person turn ticket emails off | The existing email switch covers both, renamed "Email me alerts and tickets" |
 | L4 | 12.10 | A member leaves the company with open tickets | The job puts them back to New in the same group and alerts the lead |
@@ -76,7 +76,7 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L30 | 12.7 | An asset with no location or no criticality | It never fits a rule that names one. It goes to a later rule or the default |
 | L31 | 12.7 | What the service count includes | Services that are not paused, and only those the person may see. No count for someone without the right to see services or assets |
 
-L6 to L27: **confirmed by the owner, 1 Jan 2027**. L28 to L31, and L1 for rules: to confirm with the 12.7 review.
+L6 to L31: **confirmed by the owner, 1 Jan 2027**.
 
 ## 2. Facts checked in the code (1 Jan 2027)
 
