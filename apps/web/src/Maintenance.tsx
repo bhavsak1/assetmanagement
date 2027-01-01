@@ -7,7 +7,7 @@ import { daysBetween, showDate, tenantToday, useTenant } from './Coverage'
 import { showMoney, showNumber } from './format'
 import { t } from './i18n'
 import { obligationTypes, ruleText, stateTone } from './Obligations'
-import { CompletionForm } from './Service'
+import { CompletionForm, WorkName } from './Service'
 import { supabase } from './supabase'
 import { placeName, placeTitle } from './tree'
 import type { Database } from './types/database'
@@ -356,7 +356,7 @@ export function MaintenancePage({ tenantId, can }: { tenantId: string; can: Can 
       )}
       {completing && (
         <CompletionForm
-          obligation={{ id: completing.id, tenant_id: tenantId, name: completing.name, obligation_type: completing.obligation_type }}
+          obligation={{ id: completing.id, tenant_id: tenantId, name: completing.name, obligation_type: completing.obligation_type, next_due_date: completing.next_due_date }}
           can={can}
           onCancel={() => setCompleting(undefined)}
           onDone={() => {
@@ -394,7 +394,9 @@ export function MaintenancePage({ tenantId, can }: { tenantId: string; can: Can 
                 <Fragment key={r.id}>
                   <tr>
                     {assetCell(r)}
-                    <td>{r.obligation_name ?? '—'}</td>
+                    <td>
+                      <WorkName row={r} />
+                    </td>
                     <td>{showDate(r.done_on, tenant)}</td>
                     <td>{r.outcome ? t.service.outcomes[r.outcome as 'pass' | 'fail'] : '—'}</td>
                     <td>{r.vendor_name ?? r.done_by_name ?? '—'}</td>

@@ -141,7 +141,7 @@ export function DashboardPage({ tenantId, can }: { tenantId: string; can: Can })
       )}
       {completing && (
         <CompletionForm
-          obligation={{ id: completing.id, tenant_id: tenantId, name: completing.name, obligation_type: completing.obligation_type }}
+          obligation={{ id: completing.id, tenant_id: tenantId, name: completing.name, obligation_type: completing.obligation_type, next_due_date: completing.next_due_date }}
           can={can}
           onCancel={() => setCompleting(undefined)}
           onDone={() => {

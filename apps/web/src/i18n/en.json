@@ -956,6 +956,16 @@
     "files": "Files",
     "close": "Close",
     "undoConfirm": "Undo the {name} completion of {date}? The next due date moves back.",
+    "undoRepair": "Undo the work on {name} of {date}?",
+    "undoTicket": "{no} opens again, so the work can be finished again.",
+    "itsTicket": "Its ticket",
+    "finish": {
+      "title": "Finish {no}",
+      "hint": "This is saved in the asset's service history.",
+      "ourTeam": "Done by me or a colleague",
+      "notes": "What was done",
+      "ok": "Finish"
+    },
     "col": {
       "date": "Done on",
       "obligation": "Obligation",
@@ -968,6 +978,12 @@
     "errors": {
       "noPermission": "You do not have permission to do that.",
       "paused": "This obligation is paused, so it cannot be completed.",
+      "already": "This service was already completed, or its due date changed, after you opened this page. Nothing was saved. Close this to see the latest dates.",
+      "ticketChanged": "Someone else changed this ticket first. Nothing was saved. Close this to see what it looks like now.",
+      "early": "This service has a later completion already. Pick a date after it.",
+      "undoLater": "This service has a later completion. Undo that one first.",
+      "disposed": "This asset is disposed, so its ticket cannot open again. Bring the asset back first.",
+      "gone": "This is no longer there, or no longer open to you. Nothing was saved.",
       "date": "Pick a date from the last 366 days, not in the future.",
       "vendor": "That contractor is inactive or not found.",
       "cost": "Cost must be zero or more.",
@@ -1058,6 +1074,7 @@
       "refuse": "Refuse",
       "hold": "Put on hold",
       "resume": "Resume",
+      "finish": "Finish",
       "move": "Move to another group",
       "moveFirst": "Move to a group",
       "edit": "Change title or priority",
@@ -1105,6 +1122,12 @@
         "ok": "Cancel ticket"
       }
     },
+    "finished": {
+      "on": "Finished on {date}.",
+      "where": "The work is in the {link} of {asset}.",
+      "whereUndo": "The work is in the {link} of {asset}, and can be undone there.",
+      "link": "service history"
+    },
     "timeline": {
       "title": "Timeline",
       "comment": "Comment",
@@ -1123,6 +1146,9 @@
       "edited": "{who} changed the ticket",
       "cancelled": "{who} cancelled the ticket",
       "reopened": "{who} reopened the ticket",
+      "done": "{who} finished the ticket",
+      "undone": "{who} undid the work, and the ticket is open again",
+      "cancelledForReopened": "Cancelled, because {no} for the same service is open again",
       "commented": "{who}",
       "change": "{field}: {from} → {to}"
     },

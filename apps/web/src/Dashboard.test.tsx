@@ -120,7 +120,7 @@ test('upcoming: overdue, then due soon, then scheduled, five at most; Record com
   const lists = db.rpc.filter((r) => r.fn === 'list_obligations').length
   await act(async () => button(t.obligations.recordCompletion).click())
   await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
-  expect(db.rpc.filter((r) => r.fn === 'complete_obligation').at(-1)?.args).toEqual(expect.objectContaining({ p_obligation_id: 'o1' }))
+  expect(db.rpc.filter((r) => r.fn === 'complete_obligation').at(-1)?.args).toEqual(expect.objectContaining({ p_obligation_id: 'o1', p_expected_due: expect.any(String) as string }))
   expect(container.querySelector('form')).toBeNull()
   expect(db.rpc.filter((r) => r.fn === 'list_obligations').length).toBe(lists + 3)
 })

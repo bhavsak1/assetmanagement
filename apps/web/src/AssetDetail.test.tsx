@@ -115,11 +115,11 @@ afterEach(() => {
   container.remove()
 })
 
-async function render(grants: string[]) {
+async function render(grants: string[], url = '/assets/a1') {
   const can = (domain: string, op: string) => grants.includes(`${domain}.${op}`)
   await act(async () =>
     root.render(
-      <MemoryRouter initialEntries={['/assets/a1']}>
+      <MemoryRouter initialEntries={[url]}>
         <Routes>
           <Route path="/assets/:assetId" element={<AssetDetailPage can={can} />} />
         </Routes>
@@ -167,6 +167,16 @@ test('12.5 a disposed asset takes no new ticket, so no button', async () => {
   await render(['asset_core.view', 'ticket.view', 'ticket.create'])
   expect(container.querySelector('h1')).not.toBeNull()
   expect(container.querySelector('a[href="/assets/a1/report"]')).toBeNull()
+})
+
+test('12.6 ?tab=service opens the service history, also when the rights load after the page', async () => {
+  const on = () => container.querySelector('[role=tab][aria-selected=true]')!.textContent
+  await render(['asset_core.view'], '/assets/a1?tab=service')
+  expect(on()).toBe(t.assetDetail.tabs.overview)
+  await render(['asset_core.view', 'service_record.view'], '/assets/a1?tab=service')
+  expect(on()).toBe(t.assetDetail.tabs.service)
+  await act(async () => button(t.assetDetail.tabs.audit).click())
+  expect(on()).toBe(t.assetDetail.tabs.audit)
 })
 
 test('11.3 visibleTabs: each tab needs view on its domain; Overview and Audit always', () => {

@@ -1101,14 +1101,14 @@ isOneToOne: false
                   ]
                 },"service_record": {
                   Row: {
-                    "advanced": boolean,"asset_id": string,"certificate_expiry": string | null,"cost_amount": number | null,"cost_currency": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"done_by_user_id": string | null,"done_on": string,"id": string,"notes": string | null,"obligation_id": string,"outcome": string | null,"prev_last_done_date": string | null,"tenant_id": string,"updated_at": string,"updated_by": string | null,"vendor_id": string | null
+                    "advanced": boolean,"asset_id": string,"certificate_expiry": string | null,"cost_amount": number | null,"cost_currency": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"done_by_user_id": string | null,"done_on": string,"id": string,"notes": string | null,"obligation_id": string | null,"outcome": string | null,"prev_last_done_date": string | null,"prev_next_due_date": string | null,"prev_rule": Json | null,"tenant_id": string,"ticket_id": string | null,"updated_at": string,"updated_by": string | null,"vendor_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "advanced": boolean,"asset_id": string,"certificate_expiry"?: string | null,"cost_amount"?: number | null,"cost_currency"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"done_by_user_id"?: string | null,"done_on": string,"id"?: string,"notes"?: string | null,"obligation_id": string,"outcome"?: string | null,"prev_last_done_date"?: string | null,"tenant_id": string,"updated_at"?: string,"updated_by"?: string | null,"vendor_id"?: string | null
+                    "advanced": boolean,"asset_id": string,"certificate_expiry"?: string | null,"cost_amount"?: number | null,"cost_currency"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"done_by_user_id"?: string | null,"done_on": string,"id"?: string,"notes"?: string | null,"obligation_id"?: string | null,"outcome"?: string | null,"prev_last_done_date"?: string | null,"prev_next_due_date"?: string | null,"prev_rule"?: Json | null,"tenant_id": string,"ticket_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"vendor_id"?: string | null
                   }
                   Update: {
-                    "advanced"?: boolean,"asset_id"?: string,"certificate_expiry"?: string | null,"cost_amount"?: number | null,"cost_currency"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"done_by_user_id"?: string | null,"done_on"?: string,"id"?: string,"notes"?: string | null,"obligation_id"?: string,"outcome"?: string | null,"prev_last_done_date"?: string | null,"tenant_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"vendor_id"?: string | null
+                    "advanced"?: boolean,"asset_id"?: string,"certificate_expiry"?: string | null,"cost_amount"?: number | null,"cost_currency"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"done_by_user_id"?: string | null,"done_on"?: string,"id"?: string,"notes"?: string | null,"obligation_id"?: string | null,"outcome"?: string | null,"prev_last_done_date"?: string | null,"prev_next_due_date"?: string | null,"prev_rule"?: Json | null,"tenant_id"?: string,"ticket_id"?: string | null,"updated_at"?: string,"updated_by"?: string | null,"vendor_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1158,6 +1158,12 @@ isOneToOne: false
       columns: ["tenant_id","vendor_id"]
 isOneToOne: false
       referencedRelation: "vendor_view"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "service_record_ticket_fkey"
+      columns: ["tenant_id","ticket_id"]
+isOneToOne: false
+      referencedRelation: "ticket"
       referencedColumns: ["tenant_id","id"]
     },{
       foreignKeyName: "service_record_updated_by_fkey"
@@ -1732,14 +1738,14 @@ isOneToOne: false
                   ]
                 },"service_record_view": {
                   Row: {
-                    "advanced": boolean | null,"asset_id": string | null,"certificate_expiry": string | null,"cost_amount": number | null,"cost_currency": string | null,"created_at": string | null,"created_by": string | null,"done_by_user_id": string | null,"done_on": string | null,"id": string | null,"notes": string | null,"obligation_id": string | null,"outcome": string | null,"tenant_id": string | null,"updated_at": string | null,"updated_by": string | null,"vendor_id": string | null
+                    "advanced": boolean | null,"asset_id": string | null,"certificate_expiry": string | null,"cost_amount": number | null,"cost_currency": string | null,"created_at": string | null,"created_by": string | null,"done_by_user_id": string | null,"done_on": string | null,"id": string | null,"notes": string | null,"obligation_id": string | null,"outcome": string | null,"tenant_id": string | null,"ticket_id": string | null,"updated_at": string | null,"updated_by": string | null,"vendor_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                           "advanced"?: boolean | null,"asset_id"?: string | null,"certificate_expiry"?: string | null,"cost_amount"?: never,"cost_currency"?: never,"created_at"?: string | null,"created_by"?: string | null,"done_by_user_id"?: string | null,"done_on"?: string | null,"id"?: string | null,"notes"?: string | null,"obligation_id"?: string | null,"outcome"?: string | null,"tenant_id"?: string | null,"updated_at"?: string | null,"updated_by"?: string | null,"vendor_id"?: string | null
+                           "advanced"?: boolean | null,"asset_id"?: string | null,"certificate_expiry"?: string | null,"cost_amount"?: never,"cost_currency"?: never,"created_at"?: string | null,"created_by"?: string | null,"done_by_user_id"?: string | null,"done_on"?: string | null,"id"?: string | null,"notes"?: string | null,"obligation_id"?: string | null,"outcome"?: string | null,"tenant_id"?: string | null,"ticket_id"?: string | null,"updated_at"?: string | null,"updated_by"?: string | null,"vendor_id"?: string | null
                          }
                         Update: {
-                           "advanced"?: boolean | null,"asset_id"?: string | null,"certificate_expiry"?: string | null,"cost_amount"?: never,"cost_currency"?: never,"created_at"?: string | null,"created_by"?: string | null,"done_by_user_id"?: string | null,"done_on"?: string | null,"id"?: string | null,"notes"?: string | null,"obligation_id"?: string | null,"outcome"?: string | null,"tenant_id"?: string | null,"updated_at"?: string | null,"updated_by"?: string | null,"vendor_id"?: string | null
+                           "advanced"?: boolean | null,"asset_id"?: string | null,"certificate_expiry"?: string | null,"cost_amount"?: never,"cost_currency"?: never,"created_at"?: string | null,"created_by"?: string | null,"done_by_user_id"?: string | null,"done_on"?: string | null,"id"?: string | null,"notes"?: string | null,"obligation_id"?: string | null,"outcome"?: string | null,"tenant_id"?: string | null,"ticket_id"?: string | null,"updated_at"?: string | null,"updated_by"?: string | null,"vendor_id"?: string | null
                          }
                         Relationships: [
                     {
@@ -1789,6 +1795,12 @@ isOneToOne: false
       columns: ["tenant_id","vendor_id"]
 isOneToOne: false
       referencedRelation: "vendor_view"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "service_record_ticket_fkey"
+      columns: ["tenant_id","ticket_id"]
+isOneToOne: false
+      referencedRelation: "ticket"
       referencedColumns: ["tenant_id","id"]
     },{
       foreignKeyName: "service_record_updated_by_fkey"
@@ -1898,7 +1910,7 @@ isOneToOne: false
 { Args: { "p_comment": string,"p_ticket_id": string }; Returns: undefined
                            },
 "complete_obligation":
-{ Args: { "p_certificate_expiry"?: string,"p_cost"?: number,"p_currency"?: string,"p_done_by"?: string,"p_done_on": string,"p_notes"?: string,"p_obligation_id": string,"p_outcome"?: string,"p_vendor_id"?: string }; Returns: string
+{ Args: { "p_certificate_expiry"?: string,"p_cost"?: number,"p_currency"?: string,"p_done_by"?: string,"p_done_on": string,"p_expected_due"?: string,"p_notes"?: string,"p_obligation_id": string,"p_outcome"?: string,"p_vendor_id"?: string }; Returns: string
                            },
 "count_assets":
 { Args: { "p_category_id"?: string,"p_coverage"?: string,"p_location_id"?: string,"p_status"?: string,"p_status_id"?: string,"p_term"?: string,"p_vendor_id"?: string }; Returns: number
@@ -1929,6 +1941,9 @@ isOneToOne: false
 { Args: { "p_entity": string }; Returns: {
               "code": string,"id": string
             }[]
+                           },
+"finish_ticket":
+{ Args: { "p_certificate_expiry"?: string,"p_cost"?: number,"p_currency"?: string,"p_done_on": string,"p_notes"?: string,"p_outcome"?: string,"p_ticket_id": string,"p_vendor_id"?: string }; Returns: string
                            },
 "hold_ticket":
 { Args: { "p_reason": string,"p_ticket_id": string }; Returns: undefined
@@ -1994,7 +2009,7 @@ isOneToOne: false
       } },
 "list_completions":
 { Args: { "p_after_id"?: string,"p_after_value"?: string,"p_category_id"?: string,"p_coverage"?: string,"p_limit"?: number,"p_location_id"?: string,"p_term"?: string,"p_type"?: string,"p_vendor_id"?: string }; Returns: {
-              "asset_id": string,"asset_name": string,"attachments": number,"category_id": string,"cost_amount": number,"cost_currency": string,"done_by_name": string,"done_on": string,"id": string,"in_service_date": string,"location_id": string,"obligation_id": string,"obligation_name": string,"obligation_type": string,"outcome": string,"purchase_currency": string,"purchase_date": string,"purchase_value": number,"tag": string,"vendor_id": string,"vendor_name": string
+              "asset_id": string,"asset_name": string,"attachments": number,"category_id": string,"cost_amount": number,"cost_currency": string,"done_by_name": string,"done_on": string,"id": string,"in_service_date": string,"location_id": string,"obligation_id": string,"obligation_name": string,"obligation_type": string,"outcome": string,"purchase_currency": string,"purchase_date": string,"purchase_value": number,"tag": string,"ticket_id": string,"ticket_no": number,"ticket_title": string,"vendor_id": string,"vendor_name": string
             }[]
                            },
 "list_obligations":
@@ -2059,7 +2074,7 @@ isOneToOne: false
                            },
 "service_history":
 { Args: { "p_asset_id": string,"p_obligation_id"?: string }; Returns: {
-              "advanced": boolean,"certificate_expiry": string,"cost_amount": number,"cost_currency": string,"done_by_name": string,"done_by_user_id": string,"done_on": string,"id": string,"notes": string,"obligation_id": string,"obligation_name": string,"outcome": string,"vendor_id": string,"vendor_name": string
+              "advanced": boolean,"certificate_expiry": string,"cost_amount": number,"cost_currency": string,"done_by_name": string,"done_by_user_id": string,"done_on": string,"id": string,"notes": string,"obligation_id": string,"obligation_name": string,"outcome": string,"ticket_id": string,"ticket_no": number,"ticket_title": string,"vendor_id": string,"vendor_name": string
             }[]
                            },
 "service_record_attachments":

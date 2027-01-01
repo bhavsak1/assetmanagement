@@ -216,6 +216,8 @@ Completion and service records (5.2), Maintenance screen (5.3), Dashboard (5.4),
 
 `security_domain ('service_values', 'service', 'field', 'Service costs')` `on conflict do nothing`, operations `view`, `update`. Grid [S8]: new `seed_starter_groups` plus backfill for existing tenants (as 3.1 and 3.6 did); the 1.6 grid test gets the cells.
 
+**Changed by 12.6** (`data-model-goal12.md` §5): a record can come from a ticket and then have no obligation, `complete_obligation` takes `p_expected_due` and closes the open ticket, and `undo_completion` puts back the saved due date and reopens the ticket.
+
 ### 12.3 `public.complete_obligation(p_obligation_id, p_done_on, p_notes, p_cost, p_currency, p_outcome, p_vendor_id, p_done_by, p_certificate_expiry) returns uuid`
 
 Definer, `set search_path = ''`, every name schema-qualified. Returns the new record id.

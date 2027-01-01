@@ -47,6 +47,7 @@ beforeEach(() => {
   root = createRoot(container)
   db.rpc = []
   db.results = {
+    tenant: { data: [{ time_zone: 'Asia/Kolkata', default_currency: 'INR' }], error: null },
     ticket_counts: { data: [{ mine: 1, my_groups: 6, unassigned: 2, all: 12000 }], error: null },
     list_tickets: { data: [row(131)], error: null },
     assignment_group: { data: [{ id: 'g1', name: 'Pune mechanical' }, { id: 'g2', name: 'Pune electrical' }], error: null },
@@ -59,13 +60,13 @@ afterEach(() => {
   container.remove()
 })
 
-const render = (url: string) =>
+const render = (url: string, can: (d: string, o: string) => boolean = () => false) =>
   act(async () =>
     root.render(
       <MemoryRouter initialEntries={[url]}>
         <Routes>
           <Route path="/tickets" element={<TicketsPage />} />
-          <Route path="/tickets/:ticketId" element={<TicketPage can={() => false} />} />
+          <Route path="/tickets/:ticketId" element={<TicketPage can={can} />} />
         </Routes>
       </MemoryRouter>,
     ),
@@ -95,7 +96,8 @@ test.each([
   ['engineer who has it', 'assigned', 'g1', 'comment move refuse start', 'start', 'refuse', 'move'],
   ['lead, somebody else has it', 'assigned', 'g1', 'assign cancel comment edit move start', 'assign', 'start', 'move edit cancel'],
   ['lead who has it', 'assigned', 'g1', 'assign cancel comment edit move refuse start', 'start', 'assign refuse', 'move edit cancel'],
-  ['engineer, in progress', 'in_progress', 'g1', 'comment hold move', undefined, 'hold', 'move'],
+  ['engineer, in progress', 'in_progress', 'g1', 'comment finish hold move', 'finish', 'hold', 'move'],
+  ['in progress, may not add a service record', 'in_progress', 'g1', 'comment hold move', undefined, 'hold', 'move'],
   ['lead, on hold', 'on_hold', 'g1', 'assign cancel comment edit move resume', 'resume', '', 'assign move edit cancel'],
   ['lead, cancelled', 'cancelled', 'g1', 'comment reopen', 'reopen', '', ''],
   ['anyone, done', 'done', 'g1', 'comment', undefined, '', ''],
@@ -111,7 +113,7 @@ test('the page shows only the buttons the database allows, and says who and what
   const text = container.textContent
   for (const part of ['T-127', 'Oil leak 127', 'Compressor 02', 'Pune mechanical', 'Ravi', 'Divya', 'Asha', 'Meera']) expect(text).toContain(part)
   expect(container.querySelector('a[href="/assets/a1"]')).not.toBeNull()
-  // Nobody is told and nothing is timed before 12.9 and 12.10, and Finish is 12.6.
+  // Nobody is told and nothing is timed before 12.9 and 12.10. Finish comes after Start.
   expect(text).not.toMatch(/Finish|Email vendor|Respond|Fix by/)
   await press(t.assetDetail.more)
   expect(buttons(container.querySelector('.more-menu')!)).toEqual([a.move])
@@ -211,6 +213,70 @@ test('a ticket that is not there, or not for this person', async () => {
   expect(container.textContent).toBe(t.ticket.notFound)
 })
 
+const working = { ...ticket, status: 'in_progress', actions: ['comment', 'finish', 'hold', 'move'] }
+const money = (dom: string) => dom === 'service_values'
+
+test('Finish opens the completion form in a dialog and sends the ticket; no cost without the right', async () => {
+  db.results.ticket_detail = { data: [working], error: null }
+  db.results.ticket = { data: [{ tenant_id: 'ta', obligation: null }], error: null }
+  db.results.finish_ticket = { data: 'r9', error: null }
+  await render('/tickets/t127')
+  await press(a.finish)
+  expect(dialog()!.querySelector('h2')!.textContent).toBe('Finish T-127')
+  expect(document.activeElement).toBe(container.querySelector('[name=done_on]'))
+  for (const name of ['cost', 'outcome', 'certificate_expiry']) expect(container.querySelector(`[name=${name}]`)).toBeNull()
+  for (const el of dialog()!.querySelectorAll('input, select, textarea')) expect(el.closest('label')).not.toBeNull()
+  container.querySelector<HTMLTextAreaElement>('[name=notes]')!.value = 'Seal replaced'
+  await act(async () => ok().click())
+  const sent = calls('finish_ticket')
+  expect(sent).toEqual([expect.objectContaining({ p_ticket_id: 't127', p_notes: 'Seal replaced' })])
+  expect(sent[0]!.p_cost).toBeUndefined()
+  expect(calls('complete_obligation')).toEqual([])
+  expect(dialog()).toBeNull()
+  expect(calls('ticket_detail')).toHaveLength(2)
+})
+
+test('Finish on a planned inspection asks for the outcome, and for the cost with the right', async () => {
+  db.results.ticket_detail = { data: [{ ...working, ticket_type: 'planned' }], error: null }
+  db.results.ticket = { data: [{ tenant_id: 'ta', obligation: { obligation_type: 'inspection' } }], error: null }
+  await render('/tickets/t127', money)
+  await press(a.finish)
+  expect(container.querySelector('[name=outcome]')).not.toBeNull()
+  expect(container.querySelector('[name=cost]')).not.toBeNull()
+})
+
+test('Finish after somebody else finished: says so, only Close is left, and the page reloads', async () => {
+  db.results.ticket_detail = { data: [working], error: null }
+  db.results.ticket = { data: [{ tenant_id: 'ta', obligation: null }], error: null }
+  db.results.finish_ticket = { data: null, error: { code: '22023', message: 'not possible while the ticket is done' } }
+  await render('/tickets/t127')
+  await press(a.finish)
+  await act(async () => ok().click())
+  expect(dialog()!.querySelector('[role=alert]')!.textContent).toBe(t.service.errors.ticketChanged)
+  expect(buttons(dialog()!)).toEqual([t.service.close])
+  await press(t.service.close)
+  expect(dialog()).toBeNull()
+  expect(calls('ticket_detail')).toHaveLength(2)
+})
+
+test('a finished ticket says when, and links to the history only for people who can open it', async () => {
+  db.results.ticket_detail = { data: [{ ...ticket, status: 'done', actions: ['comment'] }], error: null }
+  db.results.ticket_timeline = { data: [{ id: 'e1', kind: 'done', actor_user_id: 'ravi', actor_name: 'Ravi', note: 'Seal replaced', data: { done_on: '2027-01-08' }, to_name: null, created_at: '2027-01-08T05:00:00Z' }], error: null }
+  const line = () => container.querySelector('.ticket-done')!.textContent
+  await render('/tickets/t127')
+  expect(line()).toMatch(/^Finished on .*2027.*\.$/)
+  expect(container.querySelector('a[href="/assets/a1?tab=service"]')).toBeNull()
+  act(() => root.unmount())
+  root = createRoot(container)
+  await render('/tickets/t127', (dom, op) => dom === 'service_record' && op === 'view')
+  expect(line()).toContain('The work is in the service history of Compressor 02.')
+  act(() => root.unmount())
+  root = createRoot(container)
+  await render('/tickets/t127', (dom) => dom === 'service_record')
+  expect(line()).toContain('service history of Compressor 02, and can be undone there.')
+  expect(container.querySelector('a[href="/assets/a1?tab=service"]')).not.toBeNull()
+})
+
 test('timeline sentences', () => {
   const step = (over: Partial<Step>): Step => ({ id: 'e', kind: 'started', actor_user_id: 'ravi', actor_name: 'Ravi', note: null, data: {}, to_name: null, created_at: '', ...over })
   const say = (over: Partial<Step>, type = 'breakdown') => Object.values(stepText(step(over), type)).flat().join(' | ')
@@ -220,6 +286,9 @@ test('timeline sentences', () => {
   expect(say({ kind: 'assigned', data: { from: null, to: 'imran' }, to_name: 'Imran' })).toBe('Ravi assigned it to Imran')
   expect(say({ kind: 'backup', actor_user_id: null, actor_name: null, to_name: 'Meera' })).toBe('Given to the backup, Meera')
   expect(say({ kind: 'held', note: 'Waiting for a seal', actor_name: null })).toBe('Former member put it on hold | Waiting for a seal')
+  expect(say({ kind: 'done', note: 'Seal replaced' })).toBe('Ravi finished the ticket | Seal replaced')
+  expect(say({ kind: 'undone' })).toBe('Ravi undid the work, and the ticket is open again')
+  expect(say({ kind: 'cancelled', actor_user_id: null, actor_name: null, data: { reopened_no: 126 as unknown as string } })).toBe('Cancelled, because T-126 for the same service is open again')
   expect(say({ kind: 'edited', data: { from_priority: 'high', to_priority: 'low' } })).toBe('Ravi changed the ticket | Priority: High → Low')
 })
 
