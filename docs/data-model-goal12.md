@@ -62,8 +62,9 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L16 | 12.4 | What "Mine" means | Assigned to me, or reported by me |
 | L17 | 12.4 | What "Unassigned" means | Open tickets with nobody on them, also those with no group yet |
 | L18 | 12.4 | First view and order | The list opens on Mine. High priority first, then the oldest; finished tickets newest first |
+| L19 | 12.5 | Which open tickets the report form shows when the asset has several | All types, also planned ones. The newest three with a link each, then how many more |
 
-L6 to L18: **confirmed by the owner, 1 Jan 2027**.
+L6 to L19: **confirmed by the owner, 1 Jan 2027**.
 
 ## 2. Facts checked in the code (1 Jan 2027)
 

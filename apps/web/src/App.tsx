@@ -13,6 +13,7 @@ import { InsightsPage } from './Insights'
 import { LocationsPage } from './Locations'
 import { MaintenancePage } from './Maintenance'
 import { NotificationBell, NotificationsPage } from './Notifications'
+import { ReportProblemPage } from './ReportProblem'
 import { SettingsPage } from './Settings'
 import { SecurityPage } from './Security'
 import { TicketPage } from './Ticket'
@@ -511,6 +512,7 @@ export function App() {
         <Route path="/security" element={<SecurityPage tenantId={tenantId ?? ''} canView={can('users_security', 'view')} canManage={can('users_security', 'manage')} canViewKeys={can('api_keys', 'view')} canManageKeys={can('api_keys', 'manage')} />} />
         <Route path="/assets/:assetId" element={<AssetDetailPage can={can} />} />
         <Route path="/assets/:assetId/label" element={<AssetLabelPage />} />
+        <Route path="/assets/:assetId/report" element={<ReportProblemPage canReport={can('ticket', 'create')} />} />
         <Route path="/q/:assetId" element={<ScanPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

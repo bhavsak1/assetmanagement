@@ -267,6 +267,24 @@ test('scan signed out: login keeps the target, sign in lands on the asset', asyn
   expect(heading()).toBe('Pump 1')
 })
 
+test('12.5: scan signed out, sign in, and Report a problem is there; not in a read-only company', async () => {
+  auth.permissions = [{ domain: 'asset_core', operation: 'view' }, { domain: 'ticket', operation: 'view' }, { domain: 'ticket', operation: 'create' }]
+  auth.assets = [{ id: 'a1', name: 'Pump 1' }]
+  for (const status of ['active', 'read_only']) {
+    auth.memberships = [{ tenant_id: 'ta', tenant: { name: 'Tenant A', status, deleted_at: null } }]
+    await render('/q/a1', null)
+    expect(heading()).toBe(t.pages.login)
+    // As in real life: the first token has no company; opening the only one brings the second.
+    await act(async () => auth.listener?.('SIGNED_IN', session()))
+    expect(auth.rpc).toHaveBeenCalledWith('select_tenant', { p_tenant_id: 'ta' })
+    await act(async () => auth.listener?.('TOKEN_REFRESHED', session({ tenant_id: 'ta' })))
+    expect(heading()).toBe('Pump 1')
+    expect(!!container.querySelector('a[href="/assets/a1/report"]')).toBe(status === 'active')
+    act(() => root.unmount())
+    root = createRoot(container)
+  }
+})
+
 test('scan with several companies: the pick comes first, then the asset', async () => {
   auth.memberships = [membership('tb', 'Tenant B'), membership('ta', 'Tenant A')]
   auth.assets = [{ id: 'a1', name: 'Pump 1' }]

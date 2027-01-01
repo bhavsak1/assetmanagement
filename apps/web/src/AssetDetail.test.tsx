@@ -144,6 +144,31 @@ test('overview: paths, status tag, masked money and custom field show as Hidden,
   expect(container.textContent).not.toContain('BOM')
 })
 
+// The grants are the starter groups' (12.2). A read-only company takes every right but view away (App.tsx).
+test.each([
+  ['Reporter', ['asset_core.view', 'ticket.view', 'ticket.create'], 'btn btn-main'],
+  ['Technician', ['asset_core.view', 'ticket.view', 'ticket.create', 'ticket.work'], 'btn btn-main'],
+  ['Planner', ['asset_core.view', 'asset_core.update', 'ticket.view', 'ticket.create', 'ticket.work', 'ticket.manage'], 'btn'],
+  ['Auditor', ['asset_core.view', 'ticket.view'], undefined],
+  ['no ticket right', ['asset_core.view', 'asset_core.update'], undefined],
+])('12.5 Report a problem: %s', async (_who, grants, className) => {
+  await render(grants)
+  const link = container.querySelector('a[href="/assets/a1/report"]')
+  expect(link?.className).toBe(className)
+  if (link) expect(link.textContent).toBe(t.report.title)
+  // One main button at most, and Edit keeps it.
+  const main = [...container.querySelectorAll('.page-head .btn-main')].map((x) => x.textContent)
+  expect(main).toEqual(grants.includes('asset_core.update') ? [t.assetDetail.edit] : link ? [t.report.title] : [])
+})
+
+test('12.5 a disposed asset takes no new ticket, so no button', async () => {
+  const r = db.results.asset_view as { data: Record<string, unknown>[] }
+  db.results.asset_view = { data: [{ ...r.data[0], status: 'disposed' }], error: null }
+  await render(['asset_core.view', 'ticket.view', 'ticket.create'])
+  expect(container.querySelector('h1')).not.toBeNull()
+  expect(container.querySelector('a[href="/assets/a1/report"]')).toBeNull()
+})
+
 test('11.3 visibleTabs: each tab needs view on its domain; Overview and Audit always', () => {
   expect(visibleTabs(() => false)).toEqual(['overview', 'audit'])
   expect(visibleTabs((d) => d === 'coverage_contract')).toEqual(['overview', 'coverage', 'audit'])

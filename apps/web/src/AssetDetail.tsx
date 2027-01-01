@@ -249,35 +249,43 @@ export function AssetDetailPage({ can }: { can: Can }) {
           </h1>
         </div>
         <div className="spacer" />
-        {(can('asset_core', 'view') || lifecycle || targets.length > 0) && (
-          <More>
-            {can('asset_core', 'view') && (
-              <Link className="menu-item" to={`/assets/${asset.id}/label`}>
-                {d.label.button}
-              </Link>
-            )}
-            {lifecycle && (
-              <button className="menu-item" type="button" onClick={() => setDialog('transfer')}>
-                {a.transfer}
-              </button>
-            )}
-            {targets.length > 0 && (
-              <button className="menu-item" type="button" onClick={() => setDialog('status')}>
-                {a.changeStatus}
-              </button>
-            )}
-            {lifecycle && (
-              <button className="menu-item danger" type="button" onClick={() => setDialog('retire')}>
-                {a.retire}
-              </button>
-            )}
-          </More>
-        )}
-        {can('asset_core', 'update') && (
-          <Link className="btn btn-main" to={`/assets/${asset.id}/edit`}>
-            {d.edit}
-          </Link>
-        )}
+        <div className="ticket-actions">
+          {(can('asset_core', 'view') || lifecycle || targets.length > 0) && (
+            <More>
+              {can('asset_core', 'view') && (
+                <Link className="menu-item" to={`/assets/${asset.id}/label`}>
+                  {d.label.button}
+                </Link>
+              )}
+              {lifecycle && (
+                <button className="menu-item" type="button" onClick={() => setDialog('transfer')}>
+                  {a.transfer}
+                </button>
+              )}
+              {targets.length > 0 && (
+                <button className="menu-item" type="button" onClick={() => setDialog('status')}>
+                  {a.changeStatus}
+                </button>
+              )}
+              {lifecycle && (
+                <button className="menu-item danger" type="button" onClick={() => setDialog('retire')}>
+                  {a.retire}
+                </button>
+              )}
+            </More>
+          )}
+          {/* 12.5: a disposed asset takes no new ticket (L11). */}
+          {live && can('ticket', 'create') && (
+            <Link className={can('asset_core', 'update') ? 'btn' : 'btn btn-main'} to={`/assets/${asset.id}/report`}>
+              {t.report.title}
+            </Link>
+          )}
+          {can('asset_core', 'update') && (
+            <Link className="btn btn-main" to={`/assets/${asset.id}/edit`}>
+              {d.edit}
+            </Link>
+          )}
+        </div>
       </div>
       <Summary key={version} assetId={id} can={can} tenant={tenant} />
       <div className="tabs" role="tablist">
