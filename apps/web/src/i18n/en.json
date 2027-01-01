@@ -290,7 +290,7 @@
     }
   },
   "settings": {
-    "subtitle": "Regional settings, asset tags and mandatory asset fields",
+    "subtitle": "Regional settings, asset tags, mandatory asset fields and tickets",
     "noAccess": "You do not have access to tenant settings.",
     "regional": "Regional",
     "currency": "Currency",
@@ -350,7 +350,40 @@
         "generic": "Could not get a sample tag. Try again."
       }
     },
-    "tabs": { "general": "General", "ai": "AI usage" },
+    "tabs": { "general": "General", "groups": "Assignment groups", "ai": "AI usage" },
+    "groups": {
+      "none": "No assignment groups yet.",
+      "person": "{n} person",
+      "people": "{n} people",
+      "inactive": "Inactive",
+      "add": "New group",
+      "name": "Name",
+      "lead": "Lead",
+      "noLead": "No lead",
+      "leadHint": "Assigns the tickets, and is told about new, refused and late ones.",
+      "backup": "Backup",
+      "noBackup": "No backup",
+      "backupHint": "Gets a ticket that is refused, or that nobody has in time.",
+      "members": "Members",
+      "noMembers": "No members yet.",
+      "remove": "Remove",
+      "addMember": "Add a member",
+      "choose": "Choose a person",
+      "addButton": "Add",
+      "peopleHint": "Only people who may work on tickets are listed. A person has one role in a group.",
+      "left": "Former member",
+      "active": "Active",
+      "activeHint": "An inactive group takes no new tickets.",
+      "save": "Save group",
+      "saved": "Group saved",
+      "errors": {
+        "load": "Could not load assignment groups. Refresh to try again.",
+        "name": "Enter a name.",
+        "duplicate": "Another group already has this name.",
+        "noPermission": "You do not have permission to change assignment groups.",
+        "generic": "Could not save. Refresh and try again."
+      }
+    },
     "ai": {
       "spend": "Spend this month",
       "ofCap": "{spent} of {cap}",
@@ -1110,7 +1143,9 @@
       "tenant_settings": "Tenant settings",
       "ai_usage": "AI usage",
       "insights_query": "Insights questions",
-      "insights_widget": "Insight widgets"
+      "insights_widget": "Insight widgets",
+      "ticket": "Tickets",
+      "ticket_config": "Ticket settings"
     },
     "ops": {
       "view": "View",
@@ -1128,7 +1163,8 @@
       "undo": "Undo",
       "ask": "Ask",
       "save": "Save",
-      "share": "Share"
+      "share": "Share",
+      "work": "Work"
     },
     "changes": {
       "review": "Review and activate",

@@ -1,36 +1,38 @@
 -- Story 1.6: starter groups, the permission test matrix, and the Goal 1 review point:
 -- tenant A cannot see tenant B, and an Auditor cannot write anything.
 -- Uses the seed: tenants A (active) and B (read_only), each with the starter groups and one user per group
--- (id ...0000000<a|b>000<n>: 1 admin, 2 plant manager, 3 planner, 4 technician, 5 auditor).
+-- (id ...0000000<a|b>000<n>: 1 admin, 2 plant manager, 3 planner, 4 technician, 5 auditor, 6 reporter).
 -- `npm run db:report` prints this file's test names into docs/goal1-test-report.txt.
 begin;
-select plan(47);
+select plan(50);
 
 -- The expected grid, kept apart from the migration on purpose: the two must agree.
 -- Same as docs/data-model-goal1.md §2.7a. A domain not listed (rls_sample) is granted to no group.
-create temp table expected (domain_code, tenant_admin, plant_manager, planner, technician, auditor) as values
-  ('asset_core',         '{view,create,update,delete,set_tag}'::text[], '{view,create,update,delete,set_tag}'::text[], '{view,update}'::text[], '{view}'::text[], '{view}'::text[]),
-  ('asset_financials',   '{view,update}',                 '{view}',                         '{}',                             '{}',                             '{view}'),
-  ('asset_lifecycle',    '{execute,reopen}',              '{execute}',                      '{}',                             '{}',                             '{}'),
-  ('asset_attachment',   '{view,create,delete}',          '{view,create,delete}',           '{view,create}',                  '{view,create}',                  '{view}'),
-  ('vendor_core',        '{view,create,update,delete}',   '{view,create,update}',           '{view}',                         '{view}',                         '{view}'),
-  ('vendor_tax_ids',     '{view,update}',                 '{view}',                         '{}',                             '{}',                             '{view}'),
-  ('coverage_contract',  '{view,create,update,delete}',   '{view,create,update}',           '{view,create,update}',           '{view}',                         '{view}'),
-  ('coverage_values',    '{view,update}',                 '{view}',                         '{}',                             '{}',                             '{view}'),
-  ('obligation',         '{view,create,update,complete}', '{view,create,update,complete}',  '{view,create,update,complete}',  '{view,complete}',                '{view}'),
-  ('service_record',     '{view,create,update,complete}', '{view,create,update,complete}',  '{view,create,update,complete}',  '{view,create,update,complete}',  '{view}'),
-  ('service_values',     '{view,update}',                 '{view,update}',                  '{view,update}',                  '{}',                             '{view}'),
-  ('location_hierarchy', '{view,manage}',                 '{view,manage}',                  '{view}',                         '{view}',                         '{view}'),
-  ('category_config',    '{view,manage}',                 '{view}',                         '{view}',                         '{view}',                         '{view}'),
-  ('excel_import',       '{run,review,commit}',           '{run,review,commit}',            '{run,review}',                   '{}',                             '{}'),
-  ('import_undo',        '{undo}',                        '{undo}',                         '{}',                             '{}',                             '{}'),
-  ('users_security',     '{view,manage}',                 '{}',                             '{}',                             '{}',                             '{view}'),
-  ('api_keys',           '{view,manage}',                 '{}',                             '{}',                             '{}',                             '{view}'),
-  ('audit_log',          '{view}',                        '{view}',                         '{}',                             '{}',                             '{view}'),
-  ('tenant_settings',    '{view,manage}',                 '{view}',                         '{}',                             '{}',                             '{view}'),
-  ('ai_usage',           '{view,manage}',                 '{view}',                         '{}',                             '{}',                             '{view}'),
-  ('insights_query',     '{ask}',                         '{ask}',                          '{ask}',                          '{}',                             '{}'),
-  ('insights_widget',    '{save,share}',                  '{save,share}',                   '{save}',                         '{}',                             '{}');
+create temp table expected (domain_code, tenant_admin, plant_manager, planner, technician, auditor, reporter) as values
+  ('asset_core',         '{view,create,update,delete,set_tag}'::text[], '{view,create,update,delete,set_tag}'::text[], '{view,update}'::text[], '{view}'::text[], '{view}'::text[], '{view}'::text[]),
+  ('asset_financials',   '{view,update}',                 '{view}',                         '{}',                             '{}',                             '{view}', '{}'),
+  ('asset_lifecycle',    '{execute,reopen}',              '{execute}',                      '{}',                             '{}',                             '{}', '{}'),
+  ('asset_attachment',   '{view,create,delete}',          '{view,create,delete}',           '{view,create}',                  '{view,create}',                  '{view}', '{}'),
+  ('vendor_core',        '{view,create,update,delete}',   '{view,create,update}',           '{view}',                         '{view}',                         '{view}', '{}'),
+  ('vendor_tax_ids',     '{view,update}',                 '{view}',                         '{}',                             '{}',                             '{view}', '{}'),
+  ('coverage_contract',  '{view,create,update,delete}',   '{view,create,update}',           '{view,create,update}',           '{view}',                         '{view}', '{}'),
+  ('coverage_values',    '{view,update}',                 '{view}',                         '{}',                             '{}',                             '{view}', '{}'),
+  ('obligation',         '{view,create,update,complete}', '{view,create,update,complete}',  '{view,create,update,complete}',  '{view,complete}',                '{view}', '{}'),
+  ('service_record',     '{view,create,update,complete}', '{view,create,update,complete}',  '{view,create,update,complete}',  '{view,create,update,complete}',  '{view}', '{}'),
+  ('service_values',     '{view,update}',                 '{view,update}',                  '{view,update}',                  '{}',                             '{view}', '{}'),
+  ('location_hierarchy', '{view,manage}',                 '{view,manage}',                  '{view}',                         '{view}',                         '{view}', '{view}'),
+  ('category_config',    '{view,manage}',                 '{view}',                         '{view}',                         '{view}',                         '{view}', '{view}'),
+  ('excel_import',       '{run,review,commit}',           '{run,review,commit}',            '{run,review}',                   '{}',                             '{}', '{}'),
+  ('import_undo',        '{undo}',                        '{undo}',                         '{}',                             '{}',                             '{}', '{}'),
+  ('users_security',     '{view,manage}',                 '{}',                             '{}',                             '{}',                             '{view}', '{}'),
+  ('api_keys',           '{view,manage}',                 '{}',                             '{}',                             '{}',                             '{view}', '{}'),
+  ('audit_log',          '{view}',                        '{view}',                         '{}',                             '{}',                             '{view}', '{}'),
+  ('tenant_settings',    '{view,manage}',                 '{view}',                         '{}',                             '{}',                             '{view}', '{}'),
+  ('ai_usage',           '{view,manage}',                 '{view}',                         '{}',                             '{}',                             '{view}', '{}'),
+  ('insights_query',     '{ask}',                         '{ask}',                          '{ask}',                          '{}',                             '{}', '{}'),
+  ('insights_widget',    '{save,share}',                  '{save,share}',                   '{save}',                         '{}',                             '{}', '{}'),
+  ('ticket',             '{view,create,work,manage}',     '{view,create,work,manage}',      '{view,create,work,manage}',      '{view,create,work}',             '{view}', '{view,create}'),
+  ('ticket_config',      '{view,manage}',                 '{view,manage}',                  '{view}',                         '{}',                             '{view}', '{}');
 
 -- Every catalog operation where has_permission disagrees with the grid for this user. Empty = match.
 create function pg_temp.matrix_diff(p_user uuid, p_tenant uuid, p_group text) returns text[] language plpgsql as $$
@@ -82,12 +84,14 @@ select results_eq(
   $$select t.slug, g.code, g.template_code from public.security_group g join public.tenant t on t.id = g.tenant_id
     where g.template_code like 'starter.%' order by 1, 2$$,
   $$values ('test-tenant-a', 'auditor', 'starter.auditor'), ('test-tenant-a', 'planner', 'starter.planner'),
-           ('test-tenant-a', 'plant_manager', 'starter.plant_manager'), ('test-tenant-a', 'technician', 'starter.technician'),
+           ('test-tenant-a', 'plant_manager', 'starter.plant_manager'), ('test-tenant-a', 'reporter', 'starter.reporter'),
+           ('test-tenant-a', 'technician', 'starter.technician'),
            ('test-tenant-a', 'tenant_admin', 'starter.tenant_admin'),
            ('test-tenant-b', 'auditor', 'starter.auditor'), ('test-tenant-b', 'planner', 'starter.planner'),
-           ('test-tenant-b', 'plant_manager', 'starter.plant_manager'), ('test-tenant-b', 'technician', 'starter.technician'),
+           ('test-tenant-b', 'plant_manager', 'starter.plant_manager'), ('test-tenant-b', 'reporter', 'starter.reporter'),
+           ('test-tenant-b', 'technician', 'starter.technician'),
            ('test-tenant-b', 'tenant_admin', 'starter.tenant_admin')$$,
-  'both test tenants have the five starter groups'
+  'both test tenants have the six starter groups'
 );
 
 create temp table before_rerun as
@@ -113,7 +117,7 @@ select is(pg_temp.matrix_diff(('00000000-0000-0000-0000-0000000' || t || '000' |
                               ('00000000-0000-0000-0000-00000000000' || t)::uuid, g),
           '{}', format('tenant %s %s: has_permission matches the matrix', upper(t), g))
 from (values ('a'), ('b')) tt (t)
-cross join (values (1, 'tenant_admin'), (2, 'plant_manager'), (3, 'planner'), (4, 'technician'), (5, 'auditor')) gg (n, g)
+cross join (values (1, 'tenant_admin'), (2, 'plant_manager'), (3, 'planner'), (4, 'technician'), (5, 'auditor'), (6, 'reporter')) gg (n, g)
 order by t, n;
 
 select is_empty(
@@ -195,6 +199,12 @@ from public.tenant where id in ('00000000-0000-0000-0000-00000000000a', '0000000
 insert into public.insight_widget (tenant_id, name, query, shared, created_by)
 select id, 'row', '{"subject":"asset"}', true, ('00000000-0000-0000-0000-0000000' || right(id::text, 1) || '0001')::uuid
 from public.tenant where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+-- 12.2: one assignment group per tenant, led by its tenant admin.
+insert into public.assignment_group (id, tenant_id, name)
+select id, id, 'row' from public.tenant where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into public.assignment_group_member (tenant_id, assignment_group_id, user_id, role)
+select id, id, ('00000000-0000-0000-0000-0000000' || right(id::text, 1) || '0001')::uuid, 'lead'
+from public.tenant where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
 select is(array(select name from tenant_table where pg_temp.count_rows(name, $$tenant_id = '00000000-0000-0000-0000-00000000000b'$$) = 0 order by 1),
           '{}', 'every public tenant_id table holds tenant B rows to hide');
 -- One test per tenant A user, each acting as that user over every table. Plain queries, so RLS decides.
@@ -213,6 +223,9 @@ select is(array(select name from tenant_table where pg_temp.count_rows(name, $$t
 select tests.act_as('00000000-0000-0000-0000-0000000a0005', '00000000-0000-0000-0000-00000000000a');
 select is(array(select name from tenant_table where pg_temp.count_rows(name, $$tenant_id <> '00000000-0000-0000-0000-00000000000a'$$) > 0 order by 1),
           '{}', 'tenant A auditor sees no tenant B row in any public tenant_id table');
+select tests.act_as('00000000-0000-0000-0000-0000000a0006', '00000000-0000-0000-0000-00000000000a');
+select is(array(select name from tenant_table where pg_temp.count_rows(name, $$tenant_id <> '00000000-0000-0000-0000-00000000000a'$$) > 0 order by 1),
+          '{}', 'tenant A reporter sees no tenant B row in any public tenant_id table');
 reset role;
 
 -- Review point 2: an Auditor can read, but every insert, update and soft delete fails.

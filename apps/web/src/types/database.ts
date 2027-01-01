@@ -231,6 +231,82 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"assignment_group": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"id": string,"is_active": boolean,"name": string,"tenant_id": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"is_active"?: boolean,"name": string,"tenant_id": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"is_active"?: boolean,"name"?: string,"tenant_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assignment_group_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "user_profile"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignment_group_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenant"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignment_group_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "user_profile"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"assignment_group_member": {
+                  Row: {
+                    "assignment_group_id": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"id": string,"role": string,"tenant_id": string,"updated_at": string,"updated_by": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assignment_group_id": string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"role": string,"tenant_id": string,"updated_at"?: string,"updated_by"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "assignment_group_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"role"?: string,"tenant_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assignment_group_member_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "user_profile"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignment_group_member_tenant_id_assignment_group_id_fkey"
+      columns: ["tenant_id","assignment_group_id"]
+isOneToOne: false
+      referencedRelation: "assignment_group"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "assignment_group_member_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenant"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assignment_group_member_tenant_id_user_id_fkey"
+      columns: ["tenant_id","user_id"]
+isOneToOne: false
+      referencedRelation: "tenant_membership"
+      referencedColumns: ["tenant_id","user_id"]
+    },{
+      foreignKeyName: "assignment_group_member_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "user_profile"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"audit_log": {
                   Row: {
                     "action": string,"actor_type": string,"actor_user_id": string | null,"api_key_id": string | null,"category": string,"id": string,"new_data": Json | null,"occurred_at": string,"old_data": Json | null,"reason": string | null,"record_id": string,"table_name": string,"tenant_id": string,"transaction_id": number
@@ -1668,6 +1744,11 @@ isOneToOne: false
               "action": string,"actor_name": string,"actor_type": string,"hidden_fields": (string)[],"id": string,"new_data": Json,"occurred_at": string,"old_data": Json
             }[]
                            },
+"assignment_group_people":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "assignment_group_id": string,"display_name": string,"role": string,"user_id": string
+            }[]
+                           },
 "category_defaults":
 { Args: { "p_category_id": string }; Returns: {
               "default_obligations": Json,"default_warranty_months": number,"obligations_from": string,"warranty_from": string
@@ -1812,6 +1893,9 @@ isOneToOne: false
 "revoke_api_key":
 { Args: { "p_key_id": string }; Returns: string
                            },
+"save_assignment_group":
+{ Args: { "p_backup"?: string,"p_id"?: string,"p_is_active": boolean,"p_lead"?: string,"p_members": (string)[],"p_name": string }; Returns: string
+                           },
 "security_members":
 { Args: Record<PropertyKey, never>; Returns: {
               "display_name": string,"email": string,"kind": string,"status": string,"user_id": string
@@ -1841,6 +1925,11 @@ isOneToOne: false
                            },
 "set_integration_user_status":
 { Args: { "p_status": string,"p_user_id": string }; Returns: string
+                           },
+"ticket_people":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "display_name": string,"user_id": string
+            }[]
                            },
 "transfer_asset":
 { Args: { "p_asset_id": string,"p_reason": string,"p_to_location_id": string }; Returns: undefined

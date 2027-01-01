@@ -107,13 +107,13 @@ select ok(not private.has_permission('vendor_core', 'view'), 'operation only the
 -- Policies as a1 in A, a security admin.
 select results_eq(
   'select (select count(*)::int from public.security_domain), (select count(*)::int from public.domain_operation)',
-  $$values (23, 58)$$, 'security admin reads the catalog (incl. rls_sample, 1.4)'
+  $$values (25, 64)$$, 'security admin reads the catalog (incl. rls_sample, 1.4)'
 );
--- code filter: the seed also gives each tenant the five 1.6 starter groups.
+-- code filter: the seed also gives each tenant the 1.6 starter groups.
 select is((select count(*)::int from public.security_group where code like 'test\_%'), 5, 'admin reads only current tenant groups');
 select is((select count(*)::int from public.group_domain_policy where tenant_id <> '00000000-0000-0000-0000-00000000000a'), 0, 'admin reads no other tenant policies');
 select is((select count(*)::int from public.user_group_assignment where tenant_id <> '00000000-0000-0000-0000-00000000000a'), 0, 'admin reads no other tenant assignments');
-select is((select count(*)::int from public.tenant_membership where tenant_id = '00000000-0000-0000-0000-00000000000a'), 6, 'admin reads current tenant members');  -- a1 and the five 1.6 role users
+select is((select count(*)::int from public.tenant_membership where tenant_id = '00000000-0000-0000-0000-00000000000a'), 7, 'admin reads current tenant members');  -- a1 and the six 1.6 role users
 select lives_ok(
   $$insert into public.security_group (tenant_id, code, name) values ('00000000-0000-0000-0000-00000000000a', 'test_new', 'Test new')$$,
   'admin creates a group'
