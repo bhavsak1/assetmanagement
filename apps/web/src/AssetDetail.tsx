@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { AttachmentsTab } from './Attachments'
 import { bestLine, CoverageCard, CoverageTab, StatusTag as CoverageState } from './Coverage'
 import { Overlay } from './Dialog'
@@ -122,7 +122,10 @@ export function AssetDetailPage({ can }: { can: Can }) {
   const [vendors, setVendors] = useState<{ id: string; name: string; is_active: boolean }[]>([])
   // Change status offers what the database allows now (allowed_asset_statuses, 3.7).
   const [targets, setTargets] = useState<string[]>([])
-  const [tab, setTab] = useState<'overview' | 'coverage' | 'obligations' | 'service' | 'attachments' | 'audit'>('overview')
+  // ?tab= from a finished ticket (12.6); a tab the user cannot see falls back to Overview. Not in the state: the rights can load later.
+  const [params] = useSearchParams()
+  const [picked, setTab] = useState<(typeof allTabs)[number]>()
+  const tab = picked ?? visibleTabs(can).find((k) => k === params.get('tab')) ?? 'overview'
   // 10.9: a chat draft opens its dialog prefilled; the dialog asks to confirm before it runs (AiDraft.tsx).
   const draft = useDraft(['transfer_asset', 'change_status'], assetId)
   const [dialog, setDialog] = useState<'transfer' | 'retire' | 'status' | undefined>(draft && (draft.intent === 'transfer_asset' ? 'transfer' : 'status'))

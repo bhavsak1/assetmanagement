@@ -130,6 +130,15 @@ test('purchase value shows with asset_financials.view; Completed shows cost only
   expect(button(t.service.files).textContent).toBe(`${t.service.files} · 2`)
 })
 
+test('Completed shows a repair by its ticket', async () => {
+  db.results.list_completions = { data: [{ id: 'r1', obligation_id: null, asset_id: 'a1', done_on: day(-1), outcome: null, done_by_name: 'Ravi', vendor_id: null, vendor_name: null,
+    cost_amount: null, cost_currency: null, attachments: 0, obligation_name: null, obligation_type: null, tag: 'AST-1', asset_name: 'Lathe 1', location_id: 'l2', category_id: 'c1',
+    in_service_date: null, purchase_date: null, purchase_value: null, purchase_currency: null, ticket_id: 't127', ticket_no: 127, ticket_title: 'Oil leak' }], error: null }
+  await render(all, '/maintenance?tab=completed')
+  expect(container.querySelector('tbody tr')!.children[1]!.textContent).toBe('Oil leak T-127')
+  expect(container.querySelector('a[href="/tickets/t127"]')).not.toBeNull()
+})
+
 test('without service_record.view there is no Completed tab; without obligation.view only Completed', async () => {
   await render(['obligation.view', 'asset_core.view'])
   expect([...container.querySelectorAll('[role=tab]')].map((b) => b.textContent?.split(' · ')[0])).toEqual(['Overdue', 'Due soon', 'Scheduled'])
@@ -171,7 +180,7 @@ test('Record completion from a row opens the 5.2 dialog; saving reloads the rows
   await act(async () => button(t.obligations.recordCompletion).click())
   expect(container.querySelector('form h2')?.textContent).toBe(t.service.title.replace('{name}', 'Service 1'))
   await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
-  expect(lastRpc('complete_obligation')).toEqual(expect.objectContaining({ p_obligation_id: 'o1', p_done_on: today }))
+  expect(lastRpc('complete_obligation')).toEqual(expect.objectContaining({ p_obligation_id: 'o1', p_done_on: today, p_expected_due: day(-3) }))
   expect(container.querySelector('form')).toBeNull()
   expect(db.rpc.filter((r) => r.fn === 'list_obligations').length).toBe(lists + 1)
   expect(db.rpc.filter((r) => r.fn === 'maintenance_counts').length).toBe(counts + 1)

@@ -1,6 +1,6 @@
 # Goal 12 design: tickets (stories 12.0 to 12.14)
 
-**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.4 (status in `stories-tracker.md`). This is the first Phase 2 goal.
+**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.6 (status in `stories-tracker.md`). This is the first Phase 2 goal.
 
 **Goal:** a ServiceNow-like ticket system tied to assets. A service close to its due date opens one ticket in the right group. The lead gives it to an engineer, the engineer finishes it on a phone, and the service history and next due date update once. Breakdowns and requests follow the same path.
 
@@ -63,8 +63,16 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L17 | 12.4 | What "Unassigned" means | Open tickets with nobody on them, also those with no group yet |
 | L18 | 12.4 | First view and order | The list opens on Mine. High priority first, then the oldest; finished tickets newest first |
 | L19 | 12.5 | Which open tickets the report form shows when the asset has several | All types, also planned ones. The newest three with a link each, then how many more |
+| L20 | 12.6 | Who did the work when the lead presses Finish | The person who has the ticket. The presser, if that person has left. A contractor job names only the vendor |
+| L21 | 12.6 | When a ticket can be finished | Only from In progress. An assigned or held ticket is started or resumed first |
+| L22 | 12.6 | Rights to close or reopen a ticket from the service side | The service right is enough: `obligation.complete` for Record completion, `service_record.update` for Undo. No ticket right is asked |
+| L23 | 12.6 | Undo of an older completion | Refused while a later one that moved the due date stands: undo the later one first (as in 5.2) |
+| L24 | 12.6 | Undo on a disposed asset | Refused when it would reopen a ticket, until the asset is back (follows L11) |
+| L25 | 12.6 | Backup after an undo | Can be used once more (follows L8) |
+| L26 | 12.6 | Who reads "What was done" on the timeline | For a repair, everybody who sees the ticket. For a planned service, only people with `service_record.view` |
+| L27 | 12.6 | Files in the Finish dialog | Kept, as in Record completion, for people with `service_record.create`. The drawing has none |
 
-L6 to L19: **confirmed by the owner, 1 Jan 2027**.
+L6 to L19: **confirmed by the owner, 1 Jan 2027**. L20 to L27: to confirm with the 12.6 review.
 
 ## 2. Facts checked in the code (1 Jan 2027)
 
@@ -187,14 +195,17 @@ As built in 12.3:
 
 ## 5. Finishing a ticket (12.6)
 
-- **Schema:** `service_record` gains `ticket_id` (one live record per ticket). `obligation_id` becomes nullable, with a check that a record has an obligation or a ticket.
+**Built** in migrations `12_6_service_record_ticket` and `12_6_finish_ticket`; tests in `12_6_finish_ticket.test.sql`.
+
+- **Schema:** `service_record` gains `ticket_id` (one live record per ticket), and `prev_next_due_date` with `prev_rule`: the due date and the rule before the completion, which undo needs for a fixed-date service. `obligation_id` becomes nullable, with a check that a record has an obligation or a ticket.
 - **Planned:** `finish_ticket` locks the obligation, then the ticket, checks the ticket is still open, then calls `complete_obligation`. That function closes the open ticket of the service and links the record. "Record completion" on Maintenance takes the same path, so both give one record and one closed ticket.
-- **Two people at once:** `complete_obligation` gains `p_expected_due date default null`. The web sends the due date the user saw. If it has moved, the call is refused as already completed. This also fixes the double completion noted in §2.
+- **Two people at once:** `complete_obligation` gains `p_expected_due date default null`. The web sends the due date the user saw. If it has moved, the call is refused as already completed. This also fixes the double completion noted in §2. A call without the date (a web page from before 12.6) is still accepted as before.
 - **Back-dated** completions that do not move the due date leave the ticket open. Finishing a planned ticket with such a date is refused.
 - **Breakdown or request:** `finish_ticket` inserts the record itself (`service_record.create`), with no obligation and `advanced = false`.
 - **Cost** stays behind `service_values`, as in 5.2. No cost goes into an event, alert or email.
-- **Undo:** the service's due date must go back to what it was before that completion (see §2), which is the ticket's due date. If the rule was edited since, the new rule's date wins (5.2 S4) and the ticket follows it. The ticket reopens, as assigned if it still has an assignee, else new. If the next ticket of that service is already open, the system cancels it first. Records without an obligation skip the date logic and use the ticket as the event's aggregate.
-- **Reads to update:** `service_record_view`, `service_history` and the Completed list show the ticket number, and its title where there is no obligation. Web types change, because `obligation_id` can be null.
+- **Undo:** the service's due date must go back to what it was before that completion (see §2), which is the ticket's due date. If the rule was edited since, the new rule's date wins (5.2 S4) and the ticket follows it. The ticket reopens, as assigned if it still has an assignee, else new. If the next ticket of that service is already open, the system cancels it first. Records without an obligation skip the date logic and write only the ticket's event. A record from before 12.6 has no saved due date, so its undo works as before.
+- **Events:** `done` and `undone` in `ticket_event`, so `ticket.done` and `ticket.undone` in the outbox. A next ticket cancelled by an undo carries `reopened_no`.
+- **Reads:** `service_record_view` has `ticket_id`; `service_history` and the Completed list show the ticket number, and its title where there is no obligation. `obligation_id` can be null in the web types.
 
 ## 6. The job (12.8, 12.10)
 

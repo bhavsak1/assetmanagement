@@ -5,6 +5,7 @@ import { bestLine } from './Coverage'
 import { Overlay } from './Dialog'
 import { showDate, showDateTime, useFmt } from './format'
 import { t } from './i18n'
+import { CompletionForm } from './Service'
 import { supabase } from './supabase'
 import { personName, Priority, ticketNo, TicketStatus } from './Tickets'
 import { placeName, placeTitle } from './tree'
@@ -23,12 +24,12 @@ export type Ticket = Nullable<
 export type Step = Nullable<Fn['ticket_timeline']['Returns'][number], 'actor_user_id' | 'actor_name' | 'note' | 'to_name'>
 type Line = Fn['asset_coverage']['Returns'][number]
 type Place = { id: string; parent_id: string | null; name: string }
-export type Action = 'take' | 'assign' | 'move' | 'start' | 'hold' | 'resume' | 'refuse' | 'edit' | 'cancel' | 'reopen'
+export type Action = 'take' | 'assign' | 'move' | 'start' | 'hold' | 'resume' | 'finish' | 'refuse' | 'edit' | 'cancel' | 'reopen'
 type Values = { person: string; group: string; reason: string; title: string; priority: string }
 
 const d = t.ticket
 const MAX_TEXT = 2000 // ticket_event.note
-const withDialog: readonly Action[] = ['assign', 'move', 'edit', 'hold', 'refuse', 'cancel']
+const withDialog: readonly Action[] = ['assign', 'move', 'edit', 'hold', 'finish', 'refuse', 'cancel']
 const needsReason: readonly Action[] = ['move', 'hold', 'refuse', 'cancel']
 
 // Where each allowed action goes: the one main button, the plain buttons, or the More menu.
@@ -36,7 +37,7 @@ export function layout(x: Pick<Ticket, 'status' | 'assignment_group_id'> & { act
   const can = (a: Action) => x.actions.includes(a)
   const working = x.status === 'in_progress' || x.status === 'on_hold'
   // Refuse is open only to the person who has the ticket, so for them Start comes before Reassign.
-  const first: Action[] = working ? ['resume'] : can('refuse') ? ['start'] : ['assign', 'take', 'reopen']
+  const first: Action[] = working ? ['finish', 'resume'] : can('refuse') ? ['start'] : ['assign', 'take', 'reopen']
   // A ticket without a group needs one before anybody can work on it.
   if (!x.assignment_group_id) first.push('move')
   const main = first.find(can)
@@ -46,7 +47,7 @@ export function layout(x: Pick<Ticket, 'status' | 'assignment_group_id'> & { act
   return { main, plain, more }
 }
 
-function send(a: Action, x: Ticket, v: Values) {
+function send(a: Exclude<Action, 'finish'>, x: Ticket, v: Values) {
   const p_ticket_id = x.id
   switch (a) {
     case 'take':
@@ -87,7 +88,8 @@ export function stepText(s: Step, type: string): { title: string; lines: string[
   const l = d.timeline
   const data = (s.data ?? {}) as Record<string, string | null>
   const key = s.kind === 'opened' ? type : s.kind === 'assigned' && data.to === s.actor_user_id ? 'took' : s.kind
-  const title = ((l as Record<string, string>)[key] ?? key)
+  // The system cancels the next ticket of a service when an undo reopens the one before it.
+  const title = (data.reopened_no ? l.cancelledForReopened.replace('{no}', ticketNo(Number(data.reopened_no))) : ((l as Record<string, string>)[key] ?? key))
     .replace('{who}', personName(s.actor_user_id, s.actor_name))
     .replace('{to}', s.to_name ?? t.settings.groups.left)
   const change = (field: string, from?: string | null, to?: string | null) =>
@@ -168,6 +170,7 @@ export function TicketPage({ can }: { can: (domain: string, operation: string) =
       setError(undefined)
       return setDialog(a)
     }
+    if (a === 'finish') return
     void run(send(a, ticket!, { person: '', group: '', reason: '', title: '', priority: '' })).then((text) => text && setError(text))
   }
   async function addComment(ev: FormEvent) {
@@ -282,6 +285,7 @@ export function TicketPage({ can }: { can: (domain: string, operation: string) =
           </dl>
         </section>
         <div className="stack">
+          {ticket.status === 'done' && <Finished ticket={ticket} on={(loaded.steps.find((s) => s.kind === 'done')?.data as { done_on?: string } | undefined)?.done_on} can={can} />}
           <section className="card history">
             <h2>{d.timeline.title}</h2>
             {ticket.actions.includes('comment') && (
@@ -315,7 +319,18 @@ export function TicketPage({ can }: { can: (domain: string, operation: string) =
           </section>
         </div>
       </div>
-      {dialog && <TicketDialog action={dialog} ticket={ticket} busy={busy} onClose={() => setDialog(undefined)} onSend={(v) => run(send(dialog, ticket, v))} />}
+      {dialog === 'finish' && (
+        <FinishDialog
+          ticket={ticket}
+          can={can}
+          onClose={() => setDialog(undefined)}
+          onDone={() => {
+            setDialog(undefined)
+            setVersion((n) => n + 1)
+          }}
+        />
+      )}
+      {dialog && dialog !== 'finish' && <TicketDialog action={dialog} ticket={ticket} busy={busy} onClose={() => setDialog(undefined)} onSend={(v) => run(send(dialog, ticket, v))} />}
     </>
   )
 }
@@ -337,8 +352,71 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
   )
 }
 
+// The line on a finished ticket. The link and the word about undo are for people who can use them.
+function Finished({ ticket, on, can }: { ticket: Ticket; on?: string; can: (domain: string, operation: string) => boolean }) {
+  const tenant = useFmt()
+  const f = d.finished
+  const [before, after] = (can('service_record', 'update') ? f.whereUndo : f.where).replace('{asset}', ticket.asset_name ?? '').split('{link}')
+  return (
+    <p className="save-ok ticket-done">
+      {f.on.replace('{date}', showDate(on, tenant))}
+      {can('service_record', 'view') && (
+        <>
+          {' '}
+          {before}
+          <Link className="row-link" to={`/assets/${ticket.asset_id}?tab=service`}>
+            {f.link}
+          </Link>
+          {after}
+        </>
+      )}
+    </p>
+  )
+}
+
+// Finish is the 5.2 completion form. It needs the company and, for a planned ticket, the kind of service.
+function FinishDialog({ ticket, can, onClose, onDone }: { ticket: Ticket; can: (domain: string, operation: string) => boolean; onClose: () => void; onDone: () => void }) {
+  const [row, setRow] = useState<{ tenant_id: string; obligation: { obligation_type: string } | null }>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let live = true
+    void supabase
+      .from('ticket')
+      .select('tenant_id, obligation(obligation_type)')
+      .eq('id', ticket.id)
+      .then(({ data }) => {
+        if (!live) return
+        if (data?.[0]) setRow(data[0])
+        else setFailed(true)
+      })
+    return () => {
+      live = false
+    }
+  }, [ticket.id])
+  return (
+    <Overlay onCancel={onClose}>
+      {row ? (
+        <CompletionForm
+          obligation={{ id: '', tenant_id: row.tenant_id, name: ticket.title, obligation_type: row.obligation?.obligation_type ?? 'service', next_due_date: null }}
+          ticket={ticket}
+          can={can}
+          onDone={onDone}
+          onCancel={onClose}
+        />
+      ) : (
+        <div className="card dialog" role="dialog" aria-modal="true" aria-label={d.actions.finish}>
+          <p role={failed ? 'alert' : 'status'}>{failed ? d.errors.failed : d.loading}</p>
+          <button className="btn" type="button" onClick={onClose}>
+            {d.dialog.close}
+          </button>
+        </div>
+      )}
+    </Overlay>
+  )
+}
+
 // One dialog for the six actions that ask something first. A refusal that can be put right shows here and keeps the text.
-function TicketDialog(props: { action: Action; ticket: Ticket; busy: boolean; onClose: () => void; onSend: (v: Values) => Promise<string | undefined> }) {
+function TicketDialog(props: { action: Exclude<Action, 'finish'>; ticket: Ticket; busy: boolean; onClose: () => void; onSend: (v: Values) => Promise<string | undefined> }) {
   const { action, ticket, busy } = props
   const [v, setV] = useState<Values>({ person: '', group: '', reason: '', title: ticket.title, priority: ticket.priority })
   // Who or which group can take the ticket; undefined while it loads.

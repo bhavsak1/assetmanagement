@@ -134,6 +134,7 @@ begin
       when 'start'   then perform public.start_ticket(t);
       when 'hold'    then perform public.hold_ticket(t, 'Waiting for a seal');
       when 'resume'  then perform public.resume_ticket(t);
+      when 'finish'  then perform public.finish_ticket(t, private.tenant_today());
       when 'refuse'  then perform public.refuse_ticket(t, 'Away until Monday');
       when 'edit'    then perform public.edit_ticket(t, p_title => 'Another title');
       when 'cancel'  then perform public.cancel_ticket(t, 'Not a leak');
@@ -159,7 +160,7 @@ end;
 $$;
 create function pg_temp.accepted(p_who text, t uuid) returns text language sql as $$
   select coalesce(string_agg(a, ' ' order by a), '')
-  from unnest(array['take', 'assign', 'move', 'start', 'hold', 'resume', 'refuse', 'edit', 'cancel', 'reopen', 'comment']) a
+  from unnest(array['take', 'assign', 'move', 'start', 'hold', 'resume', 'finish', 'refuse', 'edit', 'cancel', 'reopen', 'comment']) a
   where pg_temp.works(p_who, a, t) $$;
 -- Every person, on a ticket of every status, one without a group and one on a disposed asset.
 select is((select string_agg(i || ': ' || pg_temp.offered(p.code, pg_temp.id(i)), ', ' order by i) from generate_series(1, 8) i),
@@ -179,7 +180,7 @@ from (values
   ('auditor',        1, ''),
   ('assignee',       2, 'comment move refuse start'),
   ('lead',           2, 'assign cancel comment edit move start'),
-  ('assignee',       3, 'comment hold move'),
+  ('assignee',       3, 'comment finish hold move'),
   ('assignee',       4, 'comment move resume'),
   ('lead',           5, 'comment'),
   ('lead',           6, 'comment reopen'),
