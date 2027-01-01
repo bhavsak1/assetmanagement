@@ -59,6 +59,8 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L13 | 12.3 | Comments on a done or cancelled ticket | Allowed |
 | L14 | 12.3 | One timeline line per action, but a refusal can hand over to the backup | Two lines and two events: `refused` by the person, then `backup` by the system (§7 lists both, and 12.1 draws both) |
 
+L6 to L14: **confirmed by the owner, 1 Jan 2027**.
+
 ## 2. Facts checked in the code (1 Jan 2027)
 
 - **No table holds** engineer skills, shifts, leave or workload, and there is no ticket or assignee.
