@@ -63,7 +63,7 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L17 | 12.4 | What "Unassigned" means | Open tickets with nobody on them, also those with no group yet |
 | L18 | 12.4 | First view and order | The list opens on Mine. High priority first, then the oldest; finished tickets newest first |
 
-L6 to L14: **confirmed by the owner, 1 Jan 2027**. L15 to L18 are used in 12.4 and wait for the owner.
+L6 to L18: **confirmed by the owner, 1 Jan 2027**.
 
 ## 2. Facts checked in the code (1 Jan 2027)
 
