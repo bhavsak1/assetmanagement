@@ -251,6 +251,8 @@ h1 {
   justify-content: center;
   padding: var(--space-6);
   background: var(--color-surface);
+  /* Lets the 360px form shrink on a phone. */
+  min-width: 0;
 }
 
 .login-form {
@@ -1772,7 +1774,63 @@ td.actions::after {
   margin-top: var(--space-6);
 }
 
+/* 12.5: Report a problem, one narrow column with two big choices. */
+.narrow {
+  max-width: 560px;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.choices label {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+}
+
+.choices label:has(:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.choices input {
+  accent-color: var(--color-primary);
+}
+
+.choices :checked + span .muted {
+  color: var(--color-primary-dark);
+}
+
+.open-tickets {
+  margin: var(--space-6) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.open-ticket {
+  display: block;
+  padding: var(--space-2) 0;
+  color: inherit;
+  text-decoration: none;
+}
+
 @media (max-width: 767px) {
+  .open-tickets > .open-ticket,
+  .open-tickets > div > .row-link {
+    padding: var(--space-5) 0;
+  }
+
+  .open-tickets > div > .row-link {
+    display: inline-block;
+  }
+
   .side {
     width: auto;
     order: 0;
@@ -1792,6 +1850,7 @@ td.actions::after {
 
   .ticket-actions > .btn {
     flex: 1;
+    justify-content: center;
   }
 
   /* More is the first button of the row, so its menu opens to the right. */

@@ -1136,6 +1136,35 @@
       "failed": "That did not work. Try again."
     }
   },
+  "report": {
+    "title": "Report a problem",
+    "notAllowed": "You cannot report a problem on this asset.",
+    "loadError": "Could not load this page. Reload it.",
+    "open": {
+      "one": "This asset already has an open ticket",
+      "many": "This asset already has {n} open tickets",
+      "noOne": "no one yet",
+      "link": "Open {no}",
+      "same": "if it is the same problem.",
+      "more": "And {n} more.",
+      "sameMany": "If one of these is the same problem, open it instead."
+    },
+    "kind": "What is it?",
+    "kinds": {
+      "breakdown": "Broken or not safe",
+      "request": "Something to do or add"
+    },
+    "what": "What is wrong?",
+    "whatHint": "For example: makes a loud noise",
+    "details": "More details (optional)",
+    "send": "Send",
+    "failed": "Could not send this. What you wrote is still here. Try again.",
+    "sent": "Sent as {no}",
+    "sentPlain": "Sent",
+    "sentLine": "It is in the Tickets list now. Open the ticket to follow it.",
+    "back": "Back to the asset",
+    "openTicket": "Open the ticket"
+  },
   "maintenance": {
     "subtitle": "Obligations due across all assets",
     "tabs": {
