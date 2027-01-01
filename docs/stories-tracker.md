@@ -1,6 +1,6 @@
 # Asset Management Platform: Goals and Stories Tracker
 
-**Purpose:** the working backlog for Phase 1. Each goal ends in something you can open and review. Read together with the Knowledge Base, `technical-architecture.md`, `security-model.md` and `open-items-tracker.md`.
+**Purpose:** the working backlog for Phase 1, and for Phase 2 from Goal 12. Each goal ends in something you can open and review. Read together with the Knowledge Base, `technical-architecture.md`, `security-model.md` and `open-items-tracker.md`.
 
 **Created:** 11 Oct 2026
 **Last updated:** 11 Oct 2026
@@ -196,6 +196,29 @@ Source: UX review on staging, 20 Nov 2026 (every main screen at 1366 px and 375 
 | 11.4 | Screens that need care: (a) Alerts grouped by type (Overdue, Due soon, Coverage) with filters, instead of 99+ "New" sentences; (b) Insights opens with 4 to 6 clickable example questions, recent questions, and a labelled query builder in place of the bare "Show" drop-down; (c) Import opens on a fresh upload with older batches as history (today it reopens a 9 Nov batch with "Commit 5 rows" ready), styled file picker, buttons in one row; (d) Settings locale as a drop-down. **Review:** each of the four screens on staging as described | BL-6 (alerts email) | Done |
 | 11.5 | Installable app (PWA): web manifest, icons, theme colour, so the app installs to a phone home screen. No offline data in this story. **Review:** "Install app" works on Android Chrome and the QR scan link opens in the installed app | | In review |
 
+### Goal 12: Tickets (first Phase 2 goal)
+**Review point:** on staging, a service due within 7 days opens one ticket in the right group. The lead assigns it on a phone, the engineer finishes it, and the service history and next due date are right. A breakdown raised from a QR scan follows the same path.
+
+Design: `docs/data-model-goal12.md` (owner accepted the plan, 1 Jan 2027; leans L1 to L5 are confirmed when their story is built). Build in this order. Works without AI; only 12.13 uses a model. Auto-create stays off on staging until 12.9 is in, because nobody is alerted before that. If time runs short, cut 12.14, 12.13 and 12.12 first. Owner-review areas are named in the story.
+
+| ID | Story | Open items | Status |
+|---|---|---|---|
+| 12.0 | Goal 12 design, these stories, `CLAUDE.md` section 1 and open items. Docs only. **Review:** the decisions match what the owner said | OQ-27, OQ-34 | In review |
+| 12.1 | Ticket screens in `assetly-screens.html`, laptop and phone: Tickets list, ticket page, Report a problem, assignment groups, rules, SLA settings, vendor email preview. Docs only. **Review:** the owner likes the look before any screen is built | | Todo |
+| 12.2 | Security domains `ticket` and `ticket_config`, the Reporter starter group, the starter grid, and assignment groups (one lead, one backup, members) with their settings screen. Owner-review: RLS, starter-group seed. **Review:** an admin makes "Pune mechanical" with a lead and a backup; a Technician cannot change it | OQ-25 | Todo |
+| 12.3 | Ticket and timeline tables, ticket numbers, and the actions raise, assign, take, move, start, hold, resume, refuse, cancel, reopen and comment. Database only. Owner-review: RLS, definer functions. **Review:** the test report shows who can do what, and that another tenant or location sees nothing | | Todo |
+| 12.4 | Tickets list (Mine, My groups, Unassigned, All) and the ticket page with its timeline, phone first. **Review:** a lead assigns a ticket and an engineer starts it at 375 px with no sideways scrolling | | Todo |
+| 12.5 | Report a problem from the asset page and after a QR scan; shows an open ticket on the same asset first. **Review:** a Reporter scans a label on a phone and raises a breakdown | OQ-02 | Todo |
+| 12.6 | Finish a ticket: writes the service record (also for repairs with no scheduled service), moves the next due date for planned work, and undo reopens the ticket. "Record completion" closes the ticket too, and a second completion of the same due date is refused. Owner-review: definer functions. **Review:** finish from either place gives one service record and one closed ticket | | Todo |
+| 12.7 | Ticket rules: screen and matching by type, category, location, criticality and service type; first match wins, with a default at the bottom; shows how many services match now. Owner-review: RLS. **Review:** a breakdown on a Pune compressor lands in the group its rule names | | Todo |
+| 12.8 | Automatic tickets for due services (job every 5 minutes), the on/off switch, "Open ticket" and a ticket tag on Maintenance. **Review:** switch on, and a service due in 7 days gets one ticket; overdue ones get none until opened by hand | | Todo |
+| 12.9 | In-app alerts for ticket events, and an email within about 15 minutes, grouped to one per person. Owner-review: jobs role. **Review:** assigning a ticket alerts the engineer in the app and by email, and the daily summary does not repeat it | BL-6 | Todo |
+| 12.10 | SLA: respond and fix targets in Settings, late tags, hold pauses the fix target, and hand-over to the backup when nobody has the ticket in time. **Review:** an unassigned breakdown past its respond target goes to the backup and the lead is told | | Todo |
+| 12.11 | Email the vendor from a ticket on a covered asset: pick the contact, preview, one tap; replies go to the sender. Owner-review: company data leaves the system. **Review:** the email has the asset, problem and contract reference, and no cost or contract value | OQ-27, OQ-31 | Todo |
+| 12.12 | Photos on tickets (third entity in the 3.6 bucket and storage policies). Owner-review: file access. **Review:** a Reporter adds a photo on a phone; another tenant cannot open it | | Todo |
+| 12.13 | Ticket rules in plain English: AI fills in the rule form, the admin checks and saves; names anything it cannot do. Needs the AI add-on and a working Anthropic key. **Review:** "For compressors in Pune, open a ticket 10 days before and give it to Pune mechanical" fills in the form; "give it to the night shift" is listed as not supported | OQ-11 | Todo |
+| 12.14 | Tickets, groups and rules in the demo tenant seed (`scripts/demo-tenant.sql`). **Review:** a re-run makes no doubles | | Todo |
+
 ### Backlog (unscheduled)
 Owner ideas with no goal yet. Revisit when the goal named in the last column is planned.
 
@@ -224,6 +247,7 @@ Owner ideas with no goal yet. Revisit when the goal named in the last column is 
 | 9 Notifications, API, webhooks | No | |
 | 10 AI add-on | No | Stories written and accepted 5 Nov 2026 (docs/data-model-goal10.md) |
 | 11 UX polish | No | Stories added from the 20 Nov 2026 UX review. 11.1 to 11.4 Done, 11.5 In review |
+| 12 Tickets | No | First Phase 2 goal. Plan accepted 1 Jan 2027 (docs/data-model-goal12.md) |
 
 ## 3. Scope-pressure rules (from the Knowledge Base)
 
@@ -280,3 +304,4 @@ Owner ideas with no goal yet. Revisit when the goal named in the last column is 
 | 22 Nov 2026 | 11.3 Done (owner). 11.4 DECIDE 1 to 8 accepted by the owner (Alerts tabs All, Overdue, Due soon, Coverage with unread counts, loaded per type; one table row per alert, repeats of the same alert folded, unread bold with a dot and "Unread" for screen readers, "New" tag gone, "Unread only" filter; bell keeps the unread count with 99+; Insights 6 fixed example questions run through /insights/run with no model call, shown only when the user can see every field; last 5 questions kept in the browser per user and tenant, no migration; query builder rows "Look at", "Filters", "Grouped by", labels only; Import opens on a fresh upload, older batches in a history table with Continue for staged, mapped or checked batches before their expiry and Open for the rest, a past expires_at shows as Expired, styled file picker, batch buttons in one row that wraps on a phone; Settings locale drop-down of en-IN, en-US, en-GB, en-AU, en-SG, en-AE, en-CA, en-ZA, an other saved value kept). 11.4 In review |
 | 22 Nov 2026 | 11.4 Done (owner). 11.5 DECIDE 1 to 8 accepted by the owner (hand-written manifest.webmanifest, no vite-plugin-pwa; no service worker, so nothing tenant or user specific can be cached; icon.svg in git as the source, PNGs 192, 512, maskable 512 and Apple touch 180 made once with headless Edge by scripts/make-icons.mjs and committed; start_url and scope "/", display standalone, theme #0B6E6E, background #F6F7F9; no in-app Install button, the browser's own prompt; QR scan /q/<id> already inside scope, covered by a test; _headers sets the manifest type and no-cache, icons 1 day; page title and apple-mobile-web-app-title added). 11.5 In review |
 | 22 Nov 2026 | 11.5 follow-up (owner): no Install option on the owner's Android phone without a service worker, so DECIDE 2 changed to a pass-through worker (public/sw.js): page loads go to the network, nothing is cached, registered in production only. 11.5 stays In review |
+| 1 Jan 2027 | Goal 12 (tickets) added by the owner, stories 12.0 to 12.14: Phase 2 starts with tickets. Owner decisions: one ticket list with types (breakdown, planned, request); rules set on a screen or in plain English with AI; rules pick an assignment group, whose lead assigns a member; backup person on refusal or no response; lead time default 7 days; vendor email by one tap; anyone with a login can raise; priority and SLA; an email for every ticket. Picks T1 to T9 accepted with the plan. Assigning an engineer by availability is later work (data-model-goal12.md) |
