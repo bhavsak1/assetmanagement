@@ -1431,6 +1431,94 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
+                },"ticket_rule": {
+                  Row: {
+                    "assignment_group_id": string,"category_id": string | null,"created_at": string,"created_by": string | null,"criticality": string | null,"deleted_at": string | null,"id": string,"is_active": boolean,"lead_days": number | null,"location_id": string | null,"obligation_type": string | null,"sort_order": number,"tenant_id": string,"ticket_type": string | null,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assignment_group_id": string,"category_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"criticality"?: string | null,"deleted_at"?: string | null,"id"?: string,"is_active"?: boolean,"lead_days"?: number | null,"location_id"?: string | null,"obligation_type"?: string | null,"sort_order": number,"tenant_id": string,"ticket_type"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "assignment_group_id"?: string,"category_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"criticality"?: string | null,"deleted_at"?: string | null,"id"?: string,"is_active"?: boolean,"lead_days"?: number | null,"location_id"?: string | null,"obligation_type"?: string | null,"sort_order"?: number,"tenant_id"?: string,"ticket_type"?: string | null,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ticket_rule_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "user_profile"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ticket_rule_tenant_id_assignment_group_id_fkey"
+      columns: ["tenant_id","assignment_group_id"]
+isOneToOne: false
+      referencedRelation: "assignment_group"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "ticket_rule_tenant_id_category_id_fkey"
+      columns: ["tenant_id","category_id"]
+isOneToOne: false
+      referencedRelation: "asset_category"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "ticket_rule_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenant"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ticket_rule_tenant_id_location_id_fkey"
+      columns: ["tenant_id","location_id"]
+isOneToOne: false
+      referencedRelation: "location"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "ticket_rule_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "user_profile"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ticket_setting": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"default_group_id": string | null,"default_lead_days": number,"deleted_at": string | null,"id": string,"tenant_id": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"default_group_id"?: string | null,"default_lead_days"?: number,"deleted_at"?: string | null,"id"?: string,"tenant_id": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"default_group_id"?: string | null,"default_lead_days"?: number,"deleted_at"?: string | null,"id"?: string,"tenant_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ticket_setting_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "user_profile"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ticket_setting_tenant_id_default_group_id_fkey"
+      columns: ["tenant_id","default_group_id"]
+isOneToOne: false
+      referencedRelation: "assignment_group"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "ticket_setting_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: true
+      referencedRelation: "tenant"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ticket_setting_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "user_profile"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"user_group_assignment": {
                   Row: {
                     "created_at": string,"created_by": string | null,"deleted_at": string | null,"effective_from": string,"effective_to": string | null,"id": string,"scope_profile_id": string | null,"security_group_id": string,"tenant_id": string,"updated_at": string,"updated_by": string | null,"user_id": string
@@ -1915,6 +2003,9 @@ isOneToOne: false
 "count_assets":
 { Args: { "p_category_id"?: string,"p_coverage"?: string,"p_location_id"?: string,"p_status"?: string,"p_status_id"?: string,"p_term"?: string,"p_vendor_id"?: string }; Returns: number
                            },
+"count_rule_services":
+{ Args: { "p_category_id"?: string,"p_criticality"?: string,"p_location_id"?: string,"p_obligation_type"?: string }; Returns: number
+                           },
 "create_api_key":
 { Args: { "p_expires_at": string,"p_name": string,"p_user_id": string }; Returns: {
               "id": string,"key": string
@@ -2064,6 +2155,12 @@ isOneToOne: false
 "save_assignment_group":
 { Args: { "p_backup"?: string,"p_id"?: string,"p_is_active": boolean,"p_lead"?: string,"p_members": (string)[],"p_name": string }; Returns: string
                            },
+"save_ticket_default":
+{ Args: { "p_default_group_id"?: string,"p_default_lead_days": number }; Returns: undefined
+                           },
+"save_ticket_rule":
+{ Args: { "p_assignment_group_id": string,"p_category_id"?: string,"p_criticality"?: string,"p_id"?: string,"p_is_active": boolean,"p_lead_days"?: number,"p_location_id"?: string,"p_obligation_type"?: string,"p_ticket_type"?: string }; Returns: string
+                           },
 "security_members":
 { Args: Record<PropertyKey, never>; Returns: {
               "display_name": string,"email": string,"kind": string,"status": string,"user_id": string
@@ -2096,6 +2193,9 @@ isOneToOne: false
                            },
 "start_ticket":
 { Args: { "p_ticket_id": string }; Returns: undefined
+                           },
+"swap_ticket_rules":
+{ Args: { "p_lower_id": string,"p_upper_id": string }; Returns: undefined
                            },
 "take_ticket":
 { Args: { "p_ticket_id": string }; Returns: undefined

@@ -8,23 +8,42 @@ type Group = Pick<Tables<'assignment_group'>, 'id' | 'name' | 'is_active'>
 // A null name is someone who has left the company.
 type Member = Omit<Database['public']['Functions']['assignment_group_people']['Returns'][number], 'display_name'> & { display_name: string | null }
 type Person = Database['public']['Functions']['ticket_people']['Returns'][number]
-type Data = { groups: Group[]; members: Member[]; people: Person[]; failed: boolean }
+type Data = { groups: Group[]; members: Member[]; people: Person[]; ruleGroups: string[]; defaultGroup: string | null; failed: boolean }
 
 const g = t.settings.groups
 
 async function load(canManage: boolean): Promise<Data> {
-  const [groups, members, people] = await Promise.all([
+  const [groups, members, people, rules, setting] = await Promise.all([
     supabase.from('assignment_group').select('id, name, is_active').is('deleted_at', null).order('name'),
     supabase.rpc('assignment_group_people'),
     canManage ? supabase.rpc('ticket_people') : { data: [], error: null },
+    supabase.from('ticket_rule').select('assignment_group_id').eq('is_active', true).is('deleted_at', null),
+    supabase.from('ticket_setting').select('default_group_id'),
   ])
-  return { groups: groups.data ?? [], members: members.data ?? [], people: people.data ?? [], failed: !!(groups.error ?? members.error ?? people.error) }
+  return {
+    groups: groups.data ?? [],
+    members: members.data ?? [],
+    people: people.data ?? [],
+    // Only for the hint under Active, so a failed read does not close the tab: the database refuses the save anyway.
+    ruleGroups: (rules.data ?? []).map((x) => x.assignment_group_id),
+    defaultGroup: setting.data?.[0]?.default_group_id ?? null,
+    failed: !!(groups.error ?? members.error ?? people.error),
+  }
 }
 
 function saveError(error: { code?: string; message?: string }): string {
   if (error.code === '42501') return g.errors.noPermission
   if (error.code === '23505' && error.message?.includes('assignment_group_name_uq')) return g.errors.duplicate
+  if (error.code === '23503' && error.message?.includes('uses this group')) return g.errors.inUse
   return g.errors.generic
+}
+
+// 12.7: a group that an active rule or the default uses stays active. Undefined: nothing uses it.
+function inUse(id: string, d: Data): string | undefined {
+  const n = d.ruleGroups.filter((x) => x === id).length
+  const isDefault = d.defaultGroup === id
+  if (!n) return isDefault ? g.inUse.default : undefined
+  return g.inUse[n === 1 ? (isDefault ? 'oneDefault' : 'one') : isDefault ? 'manyDefault' : 'many'].replace('{n}', String(n))
 }
 
 export function AssignmentGroupsTab({ canManage }: { canManage: boolean }) {
@@ -81,6 +100,7 @@ export function AssignmentGroupsTab({ canManage }: { canManage: boolean }) {
             group={current}
             members={data.members.filter((m) => m.assignment_group_id === current?.id)}
             people={data.people}
+            inUse={current && inUse(current.id, data)}
             canManage={canManage}
             saved={saved}
             onEdit={() => setSaved(false)}
@@ -100,6 +120,7 @@ function GroupForm({
   group,
   members,
   people,
+  inUse,
   canManage,
   saved,
   onEdit,
@@ -108,6 +129,7 @@ function GroupForm({
   group?: Group
   members: Member[]
   people: Person[]
+  inUse?: string
   canManage: boolean
   saved: boolean
   onEdit: () => void
@@ -231,11 +253,11 @@ function GroupForm({
         </>
       )}
       <label className="check">
-        <input name="active" type="checkbox" checked={form.active} disabled={!canManage} aria-describedby="group-active-hint" onChange={(e) => edit({ active: e.target.checked })} />
+        <input name="active" type="checkbox" checked={form.active} disabled={!canManage || !!inUse} aria-describedby="group-active-hint" onChange={(e) => edit({ active: e.target.checked })} />
         {g.active}
       </label>
       <p className="muted hint" id="group-active-hint">
-        {g.activeHint}
+        {inUse ?? g.activeHint}
       </p>
       {canManage && (
         <div className="page-head">

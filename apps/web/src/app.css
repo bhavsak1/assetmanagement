@@ -1933,3 +1933,92 @@ td.actions::after {
     content: ' · ';
   }
 }
+
+/* 12.7: ticket rules. The list with the form beside it, or the list as cards with the form below on a phone. */
+.rule-form {
+  width: 360px;
+  flex: none;
+}
+
+.rule-form .page-head {
+  margin-top: var(--space-6);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: var(--space-6);
+}
+
+.pair .field {
+  min-width: 0;
+}
+
+.stack > .hint,
+.rules,
+.rules-error {
+  margin: 0;
+}
+
+.rules .on .c-when {
+  font-weight: var(--weight-medium);
+}
+
+.order {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.cell-label {
+  display: none;
+}
+
+.count {
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+}
+
+@media (max-width: 767px) {
+  .rule-form {
+    width: auto;
+  }
+
+  .cell-label {
+    display: inline;
+  }
+
+  .list.cards td.c-no {
+    position: absolute;
+    top: 12px;
+    left: 8px;
+    padding: 0;
+  }
+
+  .cards .c-when,
+  .cards .c-give,
+  .cards .c-days,
+  .cards .c-act {
+    display: block;
+    padding-left: 28px;
+  }
+
+  .cards .c-none {
+    display: none;
+  }
+
+  .cards .c-act {
+    margin-top: var(--space-3);
+  }
+
+  .order {
+    justify-content: flex-start;
+  }
+
+  .order .btn {
+    min-width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}

@@ -95,9 +95,11 @@ export function stepText(s: Step, type: string): { title: string; lines: string[
   const change = (field: string, from?: string | null, to?: string | null) =>
     from && to ? [l.change.replace('{field}', field).replace('{from}', from).replace('{to}', to)] : []
   const prio = (p?: string | null) => (p ? t.tickets.priorities[p as keyof typeof t.tickets.priorities] : p)
+  // 12.7: what gave a new ticket its group. Nothing for a ticket with no group, or from before the rules.
+  const route = s.kind === 'opened' && s.to_name ? [(data.rule_id ? l.byRule : l.byDefault).replace('{to}', s.to_name)] : []
   return {
     title,
-    lines: [...(s.note ? [s.note] : []), ...change(d.dialog.edit.name, data.from_title, data.to_title), ...change(t.tickets.priority, prio(data.from_priority), prio(data.to_priority))],
+    lines: [...route, ...(s.note ? [s.note] : []), ...change(d.dialog.edit.name, data.from_title, data.to_title), ...change(t.tickets.priority, prio(data.from_priority), prio(data.to_priority))],
   }
 }
 
