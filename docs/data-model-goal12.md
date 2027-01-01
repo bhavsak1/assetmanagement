@@ -1,0 +1,279 @@
+# Goal 12 design: tickets (stories 12.0 to 12.14)
+
+**Status:** plan accepted by the owner, 1 Jan 2027. Docs only, nothing built. This is the first Phase 2 goal.
+
+**Goal:** a ServiceNow-like ticket system tied to assets. A service close to its due date opens one ticket in the right group. The lead gives it to an engineer, the engineer finishes it on a phone, and the service history and next due date update once. Breakdowns and requests follow the same path.
+
+**Owner-review areas touched (CLAUDE.md §9):** RLS on every new table, the definer action functions, the starter-group seed (12.2), the jobs role (12.9, 12.11), the storage policy (12.12).
+
+**Works without AI.** Only 12.13 uses a model, and only to help write a rule.
+
+## 1. Decisions
+
+### 1.1 Decided by the owner (1 Jan 2027), not reopened
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Ticket kinds | One list with a type: breakdown, planned, request |
+| 2 | Rules | Set on a screen, or in plain English with AI. AI fills in the form, an admin saves it, plain code runs it |
+| 3 | Assignment | A rule picks an **assignment group**. The group lead assigns a member, or a member takes it |
+| 4 | Backup | If an engineer refuses, or nobody has the ticket in time, it goes to the group's backup person and the lead is told |
+| 5 | Lead time | Set in the rule. Default 7 days before the due date |
+| 6 | Vendor | One tap sends the vendor an email. Someone inside still owns the ticket |
+| 7 | Who can raise | Anyone with a login and the right, from the QR scan or the asset page |
+| 8 | Tracking | Priority and SLA. Not machine-stopped time |
+| 9 | Email | Every ticket, within about 15 minutes |
+
+Assigning an **engineer** by availability was in the first request. It is later work: it needs leave dates, which the owner deferred.
+
+### 1.2 Accepted with the plan
+
+| # | Pick | Cost to reverse |
+|---|---|---|
+| T1 | SLA has two targets. *Respond* (someone has the ticket): breakdown 4 h, planned 24 h, request 24 h. *Fix*: high 24 h, medium 72 h, low 168 h. A planned ticket's fix target is the end of its due date. The respond target is also the backup timer | Low |
+| T2 | SLA counts clock hours, nights and Sundays included. On hold pauses the fix target | Medium: working hours need a calendar |
+| T3 | A missed fix target marks the ticket late and alerts the lead and the assignee. No escalation chain | Low |
+| T4 | Ticket emails are grouped: at most one per person per 15 minutes | Low |
+| T5 | Auto-create is off until switched on, and then skips services already overdue | Low |
+| T6 | Starting priority from `asset.criticality`: A high, B or blank medium, C low | Low |
+| T7 | Responsible vendor (OQ-27): active warranty first, then AMC, then other cover. The sender can switch | Low |
+| T8 | Every ticket has an asset | Medium: `notification.asset_id` and scope both need one |
+| T9 | New starter group **Reporter**: sees assets and tickets in scope, raises tickets, nothing else | Low |
+
+### 1.3 Leans to confirm when the story is built
+
+| # | Story | Question | Lean |
+|---|---|---|---|
+| L1 | 12.2 | Who may change groups, rules and SLA | Tenant Admin and Plant Manager. Planner and Auditor can look |
+| L2 | 12.8 | A weekly service with 7 days' lead always has a ticket open | The ticket never opens earlier than half the interval before the due date (weekly: 3 days) |
+| L3 | 12.9 | Can a person turn ticket emails off | The existing email switch covers both, renamed "Email me alerts and tickets" |
+| L4 | 12.10 | A member leaves the company with open tickets | The job puts them back to New in the same group and alerts the lead |
+| L5 | 12.11 | Limits on vendor emails | One per ticket per hour, 50 per tenant per day |
+
+## 2. Facts checked in the code (1 Jan 2027)
+
+- **No table holds** engineer skills, shifts, leave or workload, and there is no ticket or assignee.
+- `private.user_can(tenant, user, domain, operation, asset)` (9.1) answers "may this person work on this asset", with their location and category scope. Group pickers and hand-overs reuse it.
+- `service_record.obligation_id` is `not null`, so a repair outside a scheduled service cannot be recorded today. The knowledge base §12 line "becomes a work order without schema change" is wrong, as open-items part 6 already says.
+- `complete_obligation` queues two completions of one service but accepts both. On a fixed-date rule the second one skips a whole period. §5 fixes this.
+- `undo_completion` assumes an obligation. Its outbox event needs a non-null `aggregate_id`.
+- `undo_completion` can restore the wrong due date on a fixed-date rule (found by reading the code, not run). Quarterly from 31 Mar, done early on 17 Mar, then done on 30 Jun: undoing the June completion gives 31 Mar, not 30 Jun, because the insert rule takes the first slot after the last done date. §5 fixes this.
+- `security_members()` needs `users_security.view`, which a Plant Manager does not hold. The member picker needs its own function.
+- Due-service alerts go to holders of `obligation.update`, so a Technician gets none today.
+- `fan_out_events` was last replaced in 9.2, `complete_obligation`, `undo_completion` and `can_upload_attachment` in 6.1, `seed_starter_groups` in 5.2. Copy those versions.
+- `asset_coverage` returns one best row per cover group (warranty, amc, other), so an asset can show both a warranty vendor and an AMC vendor (T7).
+- **No screen invites users.** Logins come from a script (OQ-16). Many Reporters means many script runs until an invite story exists.
+
+## 3. Life cycle
+
+```
+new ──assign, take, backup──> assigned ──start──> in_progress ──finish──> done
+ ^                              │                  │   ^                   │
+ └──refused, no backup──────────┘                hold  resume              │
+                                                   v   │                   │
+                                                  on_hold                  │
+ any open status ──cancel──> cancelled ──reopen──> new      undo ──> assigned or new
+```
+
+Fixed system codes (a check), like asset status. Open means new, assigned, in_progress or on_hold.
+
+| Action | Who | Notes |
+|---|---|---|
+| Raise | `ticket.create` | Breakdown or request on a live asset in scope. Planned tickets come from the job or "Open ticket" |
+| Assign | `ticket.manage`, or the lead or backup of the ticket's group with `ticket.work` | To a member of that group who passes `user_can(..., 'ticket', 'work', asset)` |
+| Take | A group member with `ticket.work` | Only from new |
+| Move to another group | As assign | Back to new, respond clock restarts |
+| Start, hold, resume | The assignee, or as assign | Hold needs a reason |
+| Refuse | The assignee | Needs a reason. §3.1 |
+| Finish | The assignee, or as assign | Plus the right the record needs (§5) |
+| Change priority or title | As assign | Priority change recomputes the fix target |
+| Cancel | As assign. The reporter, only while new | Needs a reason |
+| Reopen a cancelled ticket | As assign | |
+| Comment | The reporter, or `ticket.work` or `ticket.manage` | |
+
+Every action is a definer function that checks the tenant, the right, `asset_in_scope` and `tenant_can_write()`, locks the ticket, writes one `ticket_event` and one outbox event. No open table writes (CLAUDE.md §7.8).
+
+### 3.1 Refusal and backup
+
+- **Refused, or `respond_by` has passed with no assignee:** if the group has a backup who can work on the asset, is not the person who refused, and has not been used on this ticket (`backup_at` is null), the ticket is assigned to them and `backup_at` is set. The lead is told.
+- **Otherwise:** the ticket is new, and the lead is told. It never loops.
+- **No lead, or no group:** holders of `ticket.manage` with the asset in scope are told.
+
+## 4. Tables
+
+All follow the 1.4 pattern with the 6.1 scope clause on `asset_id` where there is an asset, standard columns, audit trigger and a `tests.cross_tenant` line.
+
+### 4.1 `assignment_group` and `assignment_group_member` (12.2, domain `ticket_config`)
+
+| Table | Columns |
+|---|---|
+| `assignment_group` | `name` (1 to 80, unique per tenant among live rows), `is_active` |
+| `assignment_group_member` | `assignment_group_id`, `user_id` (FK to `tenant_membership (tenant_id, user_id)`), `role` check `lead`, `backup`, `member` |
+
+- One live row per person per group. At most one live lead and one live backup per group (partial uniques).
+- Groups are deactivated, not deleted. An inactive group takes no new tickets. It cannot be deactivated while a rule or the default uses it.
+- Select needs `ticket.view` or `ticket_config.view`, because the ticket page shows the group and its people. Writes need `ticket_config.manage`.
+- `public.ticket_people()` lists active people who hold `ticket.work` (id and name), for `ticket_config.manage`. Names elsewhere come from `private.member_name`.
+- The screen says "Assignment groups", because Security already has "Groups".
+
+### 4.2 `ticket` (12.3, domain `ticket`)
+
+| Column | Type | Notes |
+|---|---|---|
+| `ticket_no` | bigint | Per tenant from `private.ticket_counter`. Shown as T-123. `unique (tenant_id, ticket_no)` |
+| `ticket_type` | text | `breakdown`, `planned`, `request` |
+| `asset_id` | uuid not null | |
+| `title`, `details` | text | 1 to 200, up to 4,000. A planned ticket takes the obligation name |
+| `priority` | text | `high`, `medium`, `low` (T6) |
+| `status` | text | §3 |
+| `assignment_group_id` | uuid null | Null means no rule matched |
+| `assignee_user_id` | uuid null | Null while new. Always set in assigned, in_progress and on_hold. Kept on done and cancelled |
+| `reported_by_user_id` | uuid null | Null means the job |
+| `obligation_id`, `obligation_due_date` | uuid, date, null | Both set exactly when the type is planned |
+| `started_at`, `finished_at`, `held_at` | timestamptz null | |
+| `cancelled_by_user_id` | uuid null | Cancelled with null here means the system did it |
+| `backup_at` | timestamptz null | The backup was used (§3.1) |
+| `respond_by`, `responded_at`, `respond_missed_at`, `fix_by`, `fix_missed_at` | timestamptz null | Added in 12.10 |
+
+- **Never two tickets for one service:** unique `(tenant_id, obligation_id)` while open, and unique `(tenant_id, obligation_id, obligation_due_date)`. A cancelled ticket is reopened, not copied.
+- No insert or update grant. Tickets are cancelled, never deleted.
+- Other indexes: open tickets by `(tenant_id, status, priority, created_at)`, by assignee, by group, by asset.
+
+### 4.3 `ticket_event` (12.3, domain `ticket`)
+
+`ticket_id`, `asset_id` (for scope), `kind`, `actor_user_id` (null means the system), `note` (up to 2,000), `data jsonb` (from and to, and the rule that chose the group), `created_at`. Append-only, written only by the actions. This is the timeline every ticket viewer can read; `audit_log` needs its own right.
+
+### 4.4 `ticket_rule` and `ticket_setting` (12.7, domain `ticket_config`)
+
+| Table | Columns |
+|---|---|
+| `ticket_rule` | `sort_order`, `is_active`, conditions `ticket_type`, `category_id`, `location_id`, `criticality`, `obligation_type` (null means any), result `assignment_group_id`, `lead_days` (0 to 365, planned only, null means the default) |
+| `ticket_setting` | One row per tenant: `default_group_id`, `default_lead_days` (7), `auto_create_from date` (12.8, null means off), six SLA hour columns (12.10, T1). No row means the defaults |
+
+- `private.match_ticket_rule(tenant, type, asset, obligation_type)` returns the first active match in `sort_order`, else the default. Category and location match their children too.
+- The default is the bottom row of the screen. It is a setting, so it cannot be deleted or reordered.
+- Before saving, the screen shows how many live services the rule matches now.
+- A rule change affects new tickets only.
+
+### 4.5 Later tables
+
+- `ticket_attachment` (12.12): a copy of `service_record_attachment` with `ticket_id`.
+- `private.ticket_email` (12.9, used again in 12.11): the queue, with the same claim, retry and backoff as `notification_email`. RLS on, no policies.
+
+## 5. Finishing a ticket (12.6)
+
+- **Schema:** `service_record` gains `ticket_id` (one live record per ticket). `obligation_id` becomes nullable, with a check that a record has an obligation or a ticket.
+- **Planned:** `finish_ticket` locks the obligation, then the ticket, checks the ticket is still open, then calls `complete_obligation`. That function closes the open ticket of the service and links the record. "Record completion" on Maintenance takes the same path, so both give one record and one closed ticket.
+- **Two people at once:** `complete_obligation` gains `p_expected_due date default null`. The web sends the due date the user saw. If it has moved, the call is refused as already completed. This also fixes the double completion noted in §2.
+- **Back-dated** completions that do not move the due date leave the ticket open. Finishing a planned ticket with such a date is refused.
+- **Breakdown or request:** `finish_ticket` inserts the record itself (`service_record.create`), with no obligation and `advanced = false`.
+- **Cost** stays behind `service_values`, as in 5.2. No cost goes into an event, alert or email.
+- **Undo:** the service's due date must go back to what it was before that completion (see §2), which is the ticket's due date. If the rule was edited since, the new rule's date wins (5.2 S4) and the ticket follows it. The ticket reopens, as assigned if it still has an assignee, else new. If the next ticket of that service is already open, the system cancels it first. Records without an obligation skip the date logic and use the ticket as the event's aggregate.
+- **Reads to update:** `service_record_view`, `service_history` and the Completed list show the ticket number, and its title where there is no obligation. Web types change, because `obligation_id` can be null.
+
+## 6. The job (12.8, 12.10)
+
+`private.run_ticket_job(p_now, p_batch, p_budget)`, `pg_cron` entry `assetly_ticket`, every 5 minutes, active tenants only, batched like the 5.1 job.
+
+1. **Tidy (12.8):** open planned tickets whose service is paused or removed are cancelled by the system. If the due date moved, the open ticket follows it, unless that date already has a ticket.
+2. **Open (12.8):** for tenants with auto-create on, live services with `next_due_date` from `auto_create_from` up to today plus the matched lead days (L2), with no ticket for that date. A ticket the system cancelled is reopened. One a person cancelled is left alone.
+3. **Late to respond (12.10):** §3.1.
+4. **Late to fix (12.10):** `fix_missed_at` is set once, one alert.
+
+"Open ticket" on Maintenance opens a planned ticket by hand at any time, for overdue services too. The open-ticket unique index settles a race with the job.
+
+BL-1 (background jobs monitor) must cover this job too.
+
+## 7. Alerts and email (12.9)
+
+| Event | In-app | Email |
+|---|---|---|
+| `ticket.opened` | Lead | Yes |
+| `ticket.assigned` | Assignee, unless they took it | Yes |
+| `ticket.refused` | Lead | Yes |
+| `ticket.backup` | Backup and lead | Yes |
+| `ticket.fix_missed` (12.10) | Lead and assignee | Yes |
+| `ticket.done`, `ticket.cancelled` | Reporter, unless they did it | No |
+
+- The action puts the recipients in the outbox payload. `fan_out_events` checks each with `user_can(..., 'ticket', 'view', asset)` and writes `notification` rows with domain `ticket`.
+- **Grouping:** the fan-out attaches each alert to the person's pending `ticket_email` row, or makes one. `/jobs/email` sends it on the existing 15-minute schedule. Those alerts get `emailed_on` at once, so the daily summary does not repeat them.
+- **Volume:** the Resend free plan was 100 emails a day when chosen (data-model-goal9.md §6). Check the plan before pilots.
+
+## 8. Vendor email (12.11)
+
+- On an open ticket whose asset has active cover: vendor by T7, contact (primary first), an optional note, a preview, then Send. Allowed for the assignee and anyone who can assign.
+- **In the email:** company name, asset name, tag, serial, model, location, problem title and details, cover type, contract reference and end date, the note, and the sender's name and email. **Never** contract value or cost.
+- Reply-To is the sender. Replies are not read by Assetly.
+- One template serves the preview and the send. Plain text only, cleaned as in 9.1, because titles and notes are user text.
+- Needs `replyTo` on `Mail` in `services/api/src/email.ts`.
+- OQ-31 (privacy) still applies: vendor contacts and the sender's address leave the system. Revisit before the first paying customer.
+
+## 9. Plain-English rules (12.13)
+
+- New gateway feature `ticket_rule`: one line in `private.ai_begin` (right: `ticket_config.manage`), one in the `ai_call` check, `POST /ai/ticket-rule`.
+- The model gets the rule's fields and the admin's sentence, and returns the §4.4 shape as JSON. Code matches names to categories, locations and groups with `matchRef`, and checks every value.
+- The rule form opens filled in, marked "AI-suggested". Nothing is saved until the admin saves.
+- **It names what it cannot do.** "Night shift" or "whoever is free" is listed as not supported, never guessed.
+- Cost: one call per rule written, about the size of a 10.9 chat draft ($0.0013, data-model-goal10.md §2.8). Running a rule costs nothing.
+- Needs the AI add-on, and a working Anthropic key on staging to review.
+
+## 10. Permissions
+
+New domains, seeded as data: `ticket` (view, create, work, manage) and `ticket_config` (view, manage).
+
+| Domain | Tenant Admin | Plant Manager | Planner | Technician | Auditor | Reporter |
+|---|---|---|---|---|---|---|
+| `ticket` | all | all | all | view, create, work | view | view, create |
+| `ticket_config` | view, manage | view, manage | view | none | view | none |
+| `asset_core`, `location_hierarchy`, `category_config` | as today | as today | as today | as today | as today | view |
+| everything else | as today | as today | as today | as today | as today | none |
+
+- The migration adds Reporter to existing tenants and backfills the two domains into the existing starter groups, as 5.2 did. The 1.6 test grid gets the new cells and group.
+- Security model §12 said to wait for Phase 2 before business-process policies. They are still not needed: lead, backup and assignee are checked inside the actions, on top of the domain.
+
+## 11. Edge cases each story must test
+
+| Case | Expected | Story |
+|---|---|---|
+| Asset moves to another location | The ticket follows the asset's scope. An assignee who loses it stays named, and the lead can reassign | 12.3 |
+| Two members take the same ticket | The second is refused | 12.3 |
+| Same asset already has an open ticket | Report a problem shows it first, and still allows a new one | 12.5 |
+| Finish and Record completion at the same moment | One record, one closed ticket | 12.6 |
+| Undo on a fixed-date service whose earlier completion was early | The due date returns to the ticket's due date, not a period before it | 12.6 |
+| Undo after the next ticket opened | The next one is cancelled, the old one reopens | 12.6 |
+| No rule and no default group | The ticket waits in Unassigned, managers are told | 12.7 |
+| Job runs twice, or beside "Open ticket" | One ticket | 12.8 |
+| Asset retired, then brought back | The ticket is cancelled, then reopened for the same date | 12.8 |
+| Switch turned on with old overdue services | No tickets for them | 12.8 |
+| 500 tickets open at once for one lead | One email | 12.9 |
+| Backup refuses, or there is no backup | New, lead told, no loop | 12.10 |
+| Held over the fix target | Not late; the target moves by the time held | 12.10 |
+| Read-only tenant | No actions, no job work | all |
+
+## 12. Stories
+
+Order and review points are in `stories-tracker.md`, Goal 12. This table says what each one builds.
+
+| ID | Builds | Main checks |
+|---|---|---|
+| 12.0 | This document, the tracker, `CLAUDE.md` §1, open items | IDs and decisions agree |
+| 12.1 | Ticket screens in `assetly-screens.html` (§3, §4.1, §4.4, §8) at laptop and phone width | Owner likes the look |
+| 12.2 | Domains, Reporter, grid, §4.1 tables, `ticket_people`, settings screen | Permission steps, cross-tenant, 1.6 grid |
+| 12.3 | `ticket`, `ticket_event`, counter, every §3 action except finish | Each action by role, scope, races |
+| 12.4 | Tickets list (Mine, My groups, Unassigned, All) and ticket page, keyset paging as 5.3 | 375 px and 1366 px, gating |
+| 12.5 | Report a problem on the asset page and after a QR scan | Reporter can raise on a phone |
+| 12.6 | §5 | Both finish paths, undo, two at once |
+| 12.7 | §4.4, matching, rules screen with the live count | Order, children, default |
+| 12.8 | §6 steps 1 and 2, the switch, "Open ticket", ticket tag on Maintenance | Job twice, paused, moved date |
+| 12.9 | §7 | Recipients, one email per person, no repeat in the summary |
+| 12.10 | SLA columns and settings, §3.1 timer, §6 steps 3 and 4, late tags | Hold pause, no loop |
+| 12.11 | §8 | No money in the text, limits, Reply-To |
+| 12.12 | `ticket_attachment` and a third branch in `can_upload_attachment` | Cross-tenant path, removed file |
+| 12.13 | §9, with an eval set as 10.3 | Wrong names, unsupported asks, AI off |
+| 12.14 | Tickets in `scripts/demo-tenant.sql` | Re-run makes no doubles |
+
+Until 12.7, a raised ticket has no group unless a manager picks one. Until 12.9, nobody is alerted. So auto-create stays off on staging until 12.9 is in.
+
+## 13. Not in Goal 12
+
+Assigning an engineer by availability (leave, ticket limit, shifts, skills), machine-stopped time, working-hours SLA, escalation chains, approvals, labour hours and spare parts (OQ-34), vendor login, reading vendor replies, reporting without a login, tickets in `/v1`, MCP or Insights, WhatsApp alerts (9.4), setting the asset to Under maintenance from a ticket, a user invite screen.

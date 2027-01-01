@@ -104,7 +104,7 @@
 | OQ-24 | Scope dimensions beyond location, category, vendor and criticality | Not needed unless a pilot asks | M2 | Needs user input |
 | OQ-25 | Default security domain catalog and starter groups per industry template | Draft in M1 | M1 | Open |
 | OQ-26 | Contract visibility rule: a user sees a contract if they can see at least one covered asset | As stated | M2 (domain catalog) | Provisional |
-| OQ-27 | Contract precedence for "responsible vendor" when several contracts cover an asset | Most specific scope wins (asset, then category and location, then category or location, then company) | Phase 2 incidents | Phase 2 |
+| OQ-27 | Contract precedence for "responsible vendor" when several contracts cover an asset | Most specific scope wins (asset, then category and location, then category or location, then company). **Decided for tickets (owner, 1 Jan 2027):** contracts are asset-wise (4.2), so all are equally specific. Active warranty first, then AMC, then other cover; the sender can switch (`data-model-goal12.md` T7) | Phase 2 incidents | Decided |
 | OQ-28 | Custom service host and framework (Hono, Fastify or NestJS), query layer (Drizzle, Kysely or plain `pg`) | **Host decided (owner, 2 Nov 2026):** Google Cloud Run, Docker image, scale to zero, $0 target with no customers. Staging asia-northeast1 (Tokyo, next to Supabase staging), production later asia-south1 (Mumbai). Fallback Fly.io Singapore. App Runner out (closed to new customers since 30 Apr 2026). Background work: `pg_cron` or Cloud Scheduler calls the service, no always-on machine. Cloud NAT and a static egress IP only when a customer asks. Framework (owner, 2 Nov 2026): Fastify. Query layer: plain `pg`, Kysely possible later (`data-model-goal8.md` §1, §10) | Start of Goal 8 | Decided |
 
 ---
@@ -118,7 +118,7 @@
 | OQ-31 | Data privacy: DPDP Act position for vendor contacts, DPA with tenants, AI provider zero-retention, data leaving Mumbai, prompt injection from Excel cell text | Deliberately postponed. Revisit before the first paying customer |
 | OQ-32 | Currency conversion | Decided: none in Phase 1. Totals show per currency. Revisit if multi-currency tenants need combined totals |
 | OQ-33 | Depreciation | Phase 2. Phase 1 only adds nullable capitalisation date and salvage value |
-| OQ-34 | Work orders | Phase 2. Needs approval, assignment, labour and parts. Not a no-schema-change step (see part 6) |
+| OQ-34 | Work orders | Phase 2. Needs approval, assignment, labour and parts. Not a no-schema-change step (see part 6). Assignment is in Goal 12 (tickets, `data-model-goal12.md`, 1 Jan 2027). Approval, labour and parts stay open |
 
 ---
 
@@ -177,3 +177,4 @@ The gap review sections below still need discussion. Add items here as OQ number
 | Date | Change |
 |---|---|
 | 11 Oct 2026 | File created from the gap review (sections A and B discussed, C to E pending) |
+| 1 Jan 2027 | OQ-27 decided for tickets. OQ-34 partly covered: assignment moves into Goal 12. Both from the Goal 12 plan (`data-model-goal12.md`) |

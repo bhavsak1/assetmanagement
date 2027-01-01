@@ -8,7 +8,7 @@ Status: draft for story 0.1. The repository layout and conventions were agreed b
 
 An AI-native, multi-tenant asset management SaaS for small and medium industrial and manufacturing companies in India first, then global. Built solo by the owner with Claude Code. Low cost per tenant is a hard requirement. The core product must work fully without AI. AI is a paid add-on.
 
-Phase 1 scope is the MVP in `docs/asset-management-platform-knowledge-base.md` section 3.1. Do not build anything from Phase 2 or later (incidents, work orders, depreciation, inventory, IoT, predictive, vendor portal, native mobile). Leave the hooks listed in section 12 of the knowledge base and nothing more.
+Phase 1 scope is the MVP in `docs/asset-management-platform-knowledge-base.md` section 3.1. Phase 2 has started with **tickets only** (incidents, planned maintenance and requests: Goal 12, `docs/data-model-goal12.md`; owner, 1 Jan 2027). Do not build anything else from Phase 2 or later (work order approvals, labour and parts, depreciation, inventory, IoT, predictive, vendor portal, native mobile). Leave the hooks listed in section 12 of the knowledge base and nothing more.
 
 ## 2. Context files (read the ones your story touches)
 
