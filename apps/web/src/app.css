@@ -1694,3 +1694,178 @@ td.actions::after {
   opacity: 0.6;
   cursor: default;
 }
+
+/* 12.4 tickets: status tags, the ticket page and its timeline. Screens: Tickets, Ticket page. */
+.tag.brand {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+}
+
+.tag.new {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+
+.sub {
+  display: block;
+  font-size: var(--text-sm);
+}
+
+.ticket-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ticket-title h1 .tag {
+  vertical-align: middle;
+}
+
+.ticket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.login-error.ticket-error {
+  margin: var(--space-4) 0 0;
+}
+
+.ticket-summary {
+  margin: var(--space-4) 0 0;
+}
+
+.side {
+  width: 340px;
+  flex: none;
+  order: 2;
+}
+
+.side .kv {
+  grid-template-columns: 100px 1fr;
+}
+
+.details,
+.history li p {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.history li p {
+  margin: var(--space-2) 0 0;
+}
+
+.comment {
+  margin: var(--space-6) 0;
+}
+
+.comment .field {
+  margin-top: 0;
+  margin-bottom: var(--space-3);
+}
+
+.comment + ol {
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-divider);
+}
+
+.dialog .page-head {
+  margin-top: var(--space-6);
+}
+
+@media (max-width: 767px) {
+  .side {
+    width: auto;
+    order: 0;
+  }
+
+  .ticket-actions {
+    width: 100%;
+  }
+
+  .ticket-actions > .btn,
+  .ticket-actions .more > .btn,
+  .ticket-actions .menu-item,
+  .comment .btn,
+  .dialog .page-head .btn {
+    min-height: var(--touch-target);
+  }
+
+  .ticket-actions > .btn {
+    flex: 1;
+  }
+
+  /* More is the first button of the row, so its menu opens to the right. */
+  .ticket-actions .more-menu {
+    right: auto;
+    left: 0;
+  }
+
+  .spacer:has(+ .ticket-actions) {
+    display: none;
+  }
+
+  .ticket-summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* The Tickets list as cards: title and status, number and type, asset, then priority, group and person. */
+  .cards thead {
+    display: none;
+  }
+
+  .cards table,
+  .cards tbody,
+  .cards tr {
+    display: block;
+  }
+
+  .cards tr {
+    position: relative;
+    padding: var(--space-5) var(--space-3);
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .cards tr:last-child {
+    border-bottom: 0;
+  }
+
+  .cards td {
+    display: inline;
+    padding: 0;
+    border: 0;
+  }
+
+  .list.cards td:first-child {
+    display: block;
+    padding-right: 124px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .cards .c-title .row-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .cards .c-status {
+    position: absolute;
+    top: 12px;
+    right: 8px;
+  }
+
+  .cards .c-asset {
+    display: block;
+    margin-top: var(--space-2);
+  }
+
+  .cards .c-asset .sub {
+    display: inline;
+  }
+
+  .cards .c-group::before,
+  .cards .c-who::before {
+    content: ' · ';
+  }
+}

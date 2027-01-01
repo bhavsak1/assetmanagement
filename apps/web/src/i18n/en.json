@@ -12,6 +12,7 @@
     },
     "dashboard": "Dashboard",
     "assets": "Assets",
+    "tickets": "Tickets",
     "maintenance": "Maintenance",
     "locations": "Locations",
     "vendors": "Vendors",
@@ -603,6 +604,7 @@
     "dashboard": "Dashboard",
     "assets": "Assets",
     "assetDetail": "Asset detail",
+    "tickets": "Tickets",
     "maintenance": "Maintenance",
     "locations": "Locations",
     "vendors": "Vendors",
@@ -973,6 +975,165 @@
       "generic": "Could not save. Try again.",
       "load": "Could not load service history.",
       "fileAfterSave": "The completion is saved, but a file did not upload. Add it from Service history, under Files."
+    }
+  },
+  "tickets": {
+    "subtitle": "Breakdowns, planned maintenance and requests",
+    "number": "T-{n}",
+    "viewsLabel": "Views",
+    "views": {
+      "mine": "Mine",
+      "my_groups": "My groups",
+      "unassigned": "Unassigned",
+      "all": "All"
+    },
+    "filter": "Filter by ticket, title or asset",
+    "show": "Show tickets",
+    "type": "Type",
+    "allTypes": "All types",
+    "types": {
+      "breakdown": "Breakdown",
+      "planned": "Planned",
+      "request": "Request"
+    },
+    "priority": "Priority",
+    "allPriorities": "All priorities",
+    "priorities": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "status": "Status",
+    "allOpen": "All open",
+    "statuses": {
+      "new": "New",
+      "assigned": "Assigned",
+      "in_progress": "In progress",
+      "on_hold": "On hold",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "group": "Group",
+    "allGroups": "All groups",
+    "col": {
+      "ticket": "Ticket",
+      "asset": "Asset",
+      "priority": "Priority",
+      "status": "Status",
+      "group": "Group",
+      "assignee": "Assignee"
+    },
+    "noOne": "No one yet",
+    "noGroup": "No group yet",
+    "loading": "Loading tickets…",
+    "none": "No open tickets here.",
+    "noMatch": "No tickets match these filters.",
+    "errors": {
+      "load": "Could not load tickets. Reload the page."
+    }
+  },
+  "ticket": {
+    "loading": "Loading ticket…",
+    "notFound": "This ticket does not exist or you cannot see it.",
+    "problem": "Problem",
+    "noDetails": "No details were given.",
+    "location": "Location",
+    "reportedBy": "Reported by",
+    "automatic": "automatic",
+    "lead": "Group lead",
+    "backup": "Backup",
+    "coverage": "Coverage",
+    "service": "Service",
+    "due": "Service due",
+    "roles": {
+      "lead": "{name} (lead)",
+      "backup": "{name} (backup)",
+      "member": "{name}"
+    },
+    "actions": {
+      "take": "Take",
+      "assign": "Assign",
+      "reassign": "Reassign",
+      "start": "Start",
+      "refuse": "Refuse",
+      "hold": "Put on hold",
+      "resume": "Resume",
+      "move": "Move to another group",
+      "moveFirst": "Move to a group",
+      "edit": "Change title or priority",
+      "cancel": "Cancel ticket",
+      "reopen": "Reopen"
+    },
+    "dialog": {
+      "close": "Close",
+      "keep": "Keep it",
+      "reason": "Reason (required)",
+      "assign": {
+        "title": "Assign {no}",
+        "ok": "Assign",
+        "who": "Who does the work",
+        "choose": "Choose a person",
+        "hint": "People in {group} who may work on this asset.",
+        "none": "Nobody else in {group} may work on this asset. Move the ticket to another group, or add people to this one."
+      },
+      "move": {
+        "title": "Move {no} to another group",
+        "titleFirst": "Move {no} to a group",
+        "hint": "The ticket goes back to New, with no one on it.",
+        "ok": "Move",
+        "choose": "Choose a group",
+        "none": "There is no other active group."
+      },
+      "edit": {
+        "title": "Change title or priority",
+        "ok": "Save",
+        "name": "Title"
+      },
+      "hold": {
+        "title": "Put {no} on hold",
+        "hint": "The ticket waits until someone resumes it.",
+        "ok": "Put on hold"
+      },
+      "refuse": {
+        "title": "Refuse {no}",
+        "hint": "It goes to the group's backup once. After that, or with no backup, it goes back to New.",
+        "ok": "Refuse"
+      },
+      "cancel": {
+        "title": "Cancel {no}?",
+        "hint": "Nobody works on it after this. A lead can reopen it.",
+        "ok": "Cancel ticket"
+      }
+    },
+    "timeline": {
+      "title": "Timeline",
+      "comment": "Comment",
+      "add": "Add comment",
+      "breakdown": "{who} reported a breakdown",
+      "request": "{who} made a request",
+      "planned": "Opened for a planned service",
+      "took": "{who} took the ticket",
+      "assigned": "{who} assigned it to {to}",
+      "moved": "{who} moved it to {to}",
+      "started": "{who} started work",
+      "held": "{who} put it on hold",
+      "resumed": "{who} resumed work",
+      "refused": "{who} refused",
+      "backup": "Given to the backup, {to}",
+      "edited": "{who} changed the ticket",
+      "cancelled": "{who} cancelled the ticket",
+      "reopened": "{who} reopened the ticket",
+      "commented": "{who}",
+      "change": "{field}: {from} → {to}"
+    },
+    "errors": {
+      "load": "Could not load this ticket. Reload the page.",
+      "noPermission": "You can no longer do this on this ticket. The page shows what it looks like now.",
+      "changed": "Someone else changed this ticket first. The page shows what it looks like now.",
+      "gone": "This ticket is no longer open to you.",
+      "target": "This person or group cannot take the ticket now. Choose another one.",
+      "reason": "Enter a reason.",
+      "failed": "That did not work. Try again."
     }
   },
   "maintenance": {

@@ -1,0 +1,267 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { t } from './i18n'
+import { layout, stepText, ticketError, TicketPage, type Step } from './Ticket'
+import { filterArgs, nextCursor, TicketsPage } from './Tickets'
+
+const db = vi.hoisted(() => ({
+  results: {} as Record<string, unknown>,
+  rpc: [] as { fn: string; args: Record<string, unknown> }[],
+}))
+
+// Same chain mock as Maintenance.test; rpc records name and arguments.
+vi.mock('./supabase', () => {
+  const chain = (table: string) => {
+    const q: Record<string, unknown> = {}
+    for (const m of ['select', 'eq', 'is', 'order']) q[m] = () => q
+    q.then = (resolve: (v: unknown) => void) => Promise.resolve(db.results[table] ?? { data: [], error: null }).then(resolve)
+    return q
+  }
+  const rpc = (fn: string, args: Record<string, unknown>) => {
+    db.rpc.push({ fn, args })
+    return Promise.resolve(db.results[fn] ?? { data: [], error: null })
+  }
+  return { supabase: { from: chain, rpc } }
+})
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+const a = t.ticket.actions
+const row = (n: number, over = {}) => ({
+  id: `t${n}`, ticket_no: n, ticket_type: 'breakdown', title: `Oil leak ${n}`, priority: 'high', status: 'new', asset_id: 'a1',
+  asset_name: 'Compressor 02', tag: 'PNE-0188', group_name: null, assignee_user_id: null, assignee_name: null, ...over,
+})
+const ticket = {
+  ...row(127), status: 'assigned', details: 'Oil on the floor', created_at: '2027-01-08T02:10:00Z', location_id: null, assignment_group_id: 'g1', group_name: 'Pune mechanical',
+  lead_name: 'Asha', backup_name: 'Meera', assignee_user_id: 'ravi', assignee_name: 'Ravi', assignee_role: 'member', reported_by_user_id: 'divya', reported_by_name: 'Divya',
+  obligation_name: null, obligation_due_date: null, actions: ['comment', 'move', 'refuse', 'start'],
+}
+
+let root: Root
+let container: HTMLDivElement
+beforeEach(() => {
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  db.rpc = []
+  db.results = {
+    ticket_counts: { data: [{ mine: 1, my_groups: 6, unassigned: 2, all: 12000 }], error: null },
+    list_tickets: { data: [row(131)], error: null },
+    assignment_group: { data: [{ id: 'g1', name: 'Pune mechanical' }, { id: 'g2', name: 'Pune electrical' }], error: null },
+    ticket_detail: { data: [ticket], error: null },
+    ticket_assignees: { data: [{ user_id: 'meera', display_name: 'Meera', role: 'backup' }, { user_id: 'imran', display_name: 'Imran', role: 'member' }], error: null },
+  }
+})
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+})
+
+const render = (url: string) =>
+  act(async () =>
+    root.render(
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/tickets" element={<TicketsPage />} />
+          <Route path="/tickets/:ticketId" element={<TicketPage can={() => false} />} />
+        </Routes>
+      </MemoryRouter>,
+    ),
+  )
+const buttons = (within: ParentNode = container) => [...within.querySelectorAll('button')].map((b) => b.textContent?.trim())
+const press = (text: string, within: ParentNode = container) =>
+  act(async () => [...within.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!.click())
+const fill = (name: string, value: string) =>
+  act(async () => {
+    const el = container.querySelector<HTMLInputElement>(`[name="${name}"]`)!
+    const proto = Object.getPrototypeOf(el) as object
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value)
+    el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
+  })
+const calls = (fn: string) => db.rpc.filter((c) => c.fn === fn).map((c) => c.args)
+const dialog = () => container.querySelector<HTMLElement>('[role=dialog]')
+const ok = () => dialog()!.querySelector<HTMLButtonElement>('[type=submit]')!
+
+// The action lists are the ones 12_4_ticket_screens.test.sql proves for each person.
+test.each([
+  ['lead, new', 'new', 'g1', 'assign cancel comment edit move take', 'assign', 'take', 'move edit cancel'],
+  ['manager outside the group, new: no Take', 'new', 'g1', 'assign cancel comment edit move', 'assign', '', 'move edit cancel'],
+  ['member, new', 'new', 'g1', 'comment move take', 'take', '', 'move'],
+  ['another group, new', 'new', 'g1', 'comment move', undefined, '', 'move'],
+  ['reporter, new', 'new', 'g1', 'cancel comment', undefined, 'cancel', ''],
+  ['manager, no group yet', 'new', null, 'cancel comment edit move', 'move', '', 'edit cancel'],
+  ['engineer who has it', 'assigned', 'g1', 'comment move refuse start', 'start', 'refuse', 'move'],
+  ['lead, somebody else has it', 'assigned', 'g1', 'assign cancel comment edit move start', 'assign', 'start', 'move edit cancel'],
+  ['lead who has it', 'assigned', 'g1', 'assign cancel comment edit move refuse start', 'start', 'assign refuse', 'move edit cancel'],
+  ['engineer, in progress', 'in_progress', 'g1', 'comment hold move', undefined, 'hold', 'move'],
+  ['lead, on hold', 'on_hold', 'g1', 'assign cancel comment edit move resume', 'resume', '', 'assign move edit cancel'],
+  ['lead, cancelled', 'cancelled', 'g1', 'comment reopen', 'reopen', '', ''],
+  ['anyone, done', 'done', 'g1', 'comment', undefined, '', ''],
+  ['auditor', 'new', 'g1', '', undefined, '', ''],
+])('buttons: %s', (_who, status, group, actions, main, plain, more) => {
+  const got = layout({ status, assignment_group_id: group, actions: actions.split(' ') })
+  expect([got.main, got.plain.join(' '), got.more.join(' ')]).toEqual([main, plain, more])
+})
+
+test('the page shows only the buttons the database allows, and says who and what', async () => {
+  await render('/tickets/t127')
+  expect(buttons()).toEqual([t.assetDetail.more, a.refuse, a.start, t.ticket.timeline.add])
+  const text = container.textContent
+  for (const part of ['T-127', 'Oil leak 127', 'Compressor 02', 'Pune mechanical', 'Ravi', 'Divya', 'Asha', 'Meera']) expect(text).toContain(part)
+  expect(container.querySelector('a[href="/assets/a1"]')).not.toBeNull()
+  // Nobody is told and nothing is timed before 12.9 and 12.10, and Finish is 12.6.
+  expect(text).not.toMatch(/Finish|Email vendor|Respond|Fix by/)
+  await press(t.assetDetail.more)
+  expect(buttons(container.querySelector('.more-menu')!)).toEqual([a.move])
+})
+
+test('a reader without rights gets no buttons and no comment box', async () => {
+  db.results.ticket_detail = { data: [{ ...ticket, actions: [] }], error: null }
+  await render('/tickets/t127')
+  expect(buttons()).toEqual([])
+  expect(container.querySelector('textarea')).toBeNull()
+})
+
+test('Start runs at once and the page reloads', async () => {
+  await render('/tickets/t127')
+  await press(a.start)
+  expect(calls('start_ticket')).toEqual([{ p_ticket_id: 't127' }])
+  expect(calls('ticket_detail')).toHaveLength(2)
+  expect(container.querySelector('[role=alert]')).toBeNull()
+})
+
+test('Refuse asks for a reason, and a blank one cannot be sent', async () => {
+  await render('/tickets/t127')
+  await press(a.refuse)
+  expect(ok().disabled).toBe(true)
+  await fill('reason', '   ')
+  expect(ok().disabled).toBe(true)
+  await fill('reason', 'At Nashik until Monday')
+  await act(async () => ok().click())
+  expect(calls('refuse_ticket')).toEqual([{ p_ticket_id: 't127', p_reason: 'At Nashik until Monday' }])
+  expect(dialog()).toBeNull()
+})
+
+test('Move needs a group and a reason, and does not offer the group it is in', async () => {
+  await render('/tickets/t127')
+  await press(t.assetDetail.more)
+  await press(a.move)
+  expect([...container.querySelectorAll('[name=group] option')].map((o) => o.textContent)).toEqual([t.ticket.dialog.move.choose, 'Pune electrical'])
+  await fill('group', 'g2')
+  expect(ok().disabled).toBe(true)
+  await fill('reason', 'It is the motor')
+  await act(async () => ok().click())
+  expect(calls('move_ticket')).toEqual([{ p_ticket_id: 't127', p_assignment_group_id: 'g2', p_reason: 'It is the motor' }])
+})
+
+test('Assign offers the people the database names; one who cannot take it keeps the dialog open', async () => {
+  db.results.ticket_detail = { data: [{ ...ticket, status: 'new', assignee_user_id: null, assignee_name: null, actions: ['assign', 'cancel', 'comment', 'edit', 'move', 'take'] }], error: null }
+  db.results.assign_ticket = { data: null, error: { code: '23514' } }
+  await render('/tickets/t127')
+  await press(a.assign)
+  expect([...container.querySelectorAll('[name=person] option')].map((o) => o.textContent)).toEqual([t.ticket.dialog.assign.choose, 'Meera (backup)', 'Imran'])
+  await fill('person', 'imran')
+  await act(async () => ok().click())
+  expect(calls('assign_ticket')).toEqual([{ p_ticket_id: 't127', p_user_id: 'imran' }])
+  expect(dialog()!.textContent).toContain(t.ticket.errors.target)
+  expect(calls('ticket_detail')).toHaveLength(1)
+})
+
+test('somebody was faster: the dialog closes, the page says so and shows the ticket as it is now', async () => {
+  db.results.refuse_ticket = { data: null, error: { code: '22023' } }
+  await render('/tickets/t127')
+  await press(a.refuse)
+  await fill('reason', 'Away')
+  db.results.ticket_detail = { data: [{ ...ticket, status: 'cancelled', actions: ['comment'] }], error: null }
+  await act(async () => ok().click())
+  expect(dialog()).toBeNull()
+  expect(container.querySelector('[role=alert]')!.textContent).toBe(t.ticket.errors.changed)
+  expect(container.querySelector('h1')!.textContent).toContain(t.tickets.statuses.cancelled)
+  expect(buttons()).toEqual([t.ticket.timeline.add])
+})
+
+test('a change of priority does not send the title', async () => {
+  db.results.ticket_detail = { data: [{ ...ticket, actions: ['assign', 'edit', 'move', 'start'] }], error: null }
+  await render('/tickets/t127')
+  await press(t.assetDetail.more)
+  await press(a.edit)
+  await fill('priority', 'low')
+  await act(async () => ok().click())
+  expect(calls('edit_ticket')).toEqual([{ p_ticket_id: 't127', p_priority: 'low' }])
+})
+
+test('a comment that fails stays in the box; one that works clears it', async () => {
+  db.results.comment_ticket = { data: null, error: { message: 'Failed to fetch' } }
+  await render('/tickets/t127')
+  await fill('comment', 'Seal is worn')
+  await press(t.ticket.timeline.add)
+  expect(container.querySelector('textarea')!.value).toBe('Seal is worn')
+  expect(container.querySelector('[role=alert]')!.textContent).toBe(t.ticket.errors.failed)
+  db.results.comment_ticket = { data: null, error: null }
+  await press(t.ticket.timeline.add)
+  expect(container.querySelector('textarea')!.value).toBe('')
+  expect(calls('comment_ticket').at(-1)).toEqual({ p_ticket_id: 't127', p_comment: 'Seal is worn' })
+})
+
+test('a ticket that is not there, or not for this person', async () => {
+  db.results.ticket_detail = { data: [], error: null }
+  await render('/tickets/t127')
+  expect(container.textContent).toBe(t.ticket.notFound)
+})
+
+test('timeline sentences', () => {
+  const step = (over: Partial<Step>): Step => ({ id: 'e', kind: 'started', actor_user_id: 'ravi', actor_name: 'Ravi', note: null, data: {}, to_name: null, created_at: '', ...over })
+  const say = (over: Partial<Step>, type = 'breakdown') => Object.values(stepText(step(over), type)).flat().join(' | ')
+  expect(say({ kind: 'opened' })).toBe('Ravi reported a breakdown')
+  expect(say({ kind: 'opened', actor_user_id: null, actor_name: null }, 'planned')).toBe('Opened for a planned service')
+  expect(say({ kind: 'assigned', data: { from: null, to: 'ravi' }, to_name: 'Ravi' })).toBe('Ravi took the ticket')
+  expect(say({ kind: 'assigned', data: { from: null, to: 'imran' }, to_name: 'Imran' })).toBe('Ravi assigned it to Imran')
+  expect(say({ kind: 'backup', actor_user_id: null, actor_name: null, to_name: 'Meera' })).toBe('Given to the backup, Meera')
+  expect(say({ kind: 'held', note: 'Waiting for a seal', actor_name: null })).toBe('Former member put it on hold | Waiting for a seal')
+  expect(say({ kind: 'edited', data: { from_priority: 'high', to_priority: 'low' } })).toBe('Ravi changed the ticket | Priority: High → Low')
+})
+
+test('an error the page does not know is not called a change by somebody else', () => {
+  expect(ticketError({})).toEqual({ text: t.ticket.errors.failed, stale: false })
+  expect(ticketError({ code: '42501' }).stale).toBe(true)
+})
+
+test('the list: Mine first, tab numbers, no create button', async () => {
+  await render('/tickets')
+  expect(calls('list_tickets')).toEqual([{ p_view: 'mine', p_limit: 51 }])
+  expect([...container.querySelectorAll('[role=tab]')].map((b) => b.textContent)).toEqual(['Mine · 1', 'My groups · 6', 'Unassigned · 2', `All · ${t.assets.manyCount}`])
+  expect(container.querySelector('a[href="/tickets/t131"]')!.textContent).toBe('Oil leak 131')
+  for (const part of ['T-131 · Breakdown', 'Compressor 02', 'High', 'New', t.tickets.noGroup, t.tickets.noOne]) expect(container.querySelector('tbody')!.textContent).toContain(part)
+  expect(container.querySelector('.btn-main')).toBeNull()
+  await press('Unassigned · 2')
+  expect(calls('list_tickets').at(-1)).toEqual({ p_view: 'unassigned', p_limit: 51 })
+})
+
+test('the list: a filter goes to the list and the counts and shows as a chip', async () => {
+  await render('/tickets?view=all')
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-controls=ticket-filters]')!.click())
+  await fill('status', 'done')
+  await fill('group_id', 'g2')
+  expect(calls('list_tickets').at(-1)).toEqual({ p_view: 'all', p_status: 'done', p_group_id: 'g2', p_limit: 51 })
+  expect(calls('ticket_counts').at(-1)).toEqual({ p_status: 'done', p_group_id: 'g2' })
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-controls=ticket-filters]')!.click())
+  expect([...container.querySelectorAll('.chip')].map((c) => c.textContent)).toEqual(['Status: Done×', 'Group: Pune electrical×'])
+})
+
+test('the list: Next sends the last row shown, Previous goes back', async () => {
+  db.results.list_tickets = { data: Array.from({ length: 51 }, (_, i) => row(i + 1, { priority: 'medium' })), error: null }
+  await render('/tickets')
+  expect(container.querySelectorAll('tbody tr')).toHaveLength(50)
+  await press(t.assets.next)
+  expect(calls('list_tickets').at(-1)).toEqual({ p_view: 'mine', p_after_priority: 'medium', p_after_no: 50, p_limit: 51 })
+  expect(container.textContent).toContain('Showing 51–100')
+  await press(t.assets.previous)
+  expect(calls('list_tickets').at(-1)).toEqual({ p_view: 'mine', p_limit: 51 })
+})
+
+test('filters and cursor', () => {
+  expect(filterArgs({ q: '  ', type: '', priority: '', status: '', group_id: '' })).toEqual({})
+  expect(nextCursor([row(1)])).toBeUndefined()
+})

@@ -2002,6 +2002,11 @@ isOneToOne: false
               "anchor": string,"asset_id": string,"asset_name": string,"category_id": string,"due_state": string,"id": string,"in_service_date": string,"interval_count": number,"interval_unit": string,"last_done_date": string,"location_id": string,"name": string,"next_due_date": string,"obligation_type": string,"purchase_currency": string,"purchase_date": string,"purchase_value": number,"tag": string
             }[]
                            },
+"list_tickets":
+{ Args: { "p_after_no"?: number,"p_after_priority"?: string,"p_group_id"?: string,"p_limit"?: number,"p_priority"?: string,"p_status"?: string,"p_term"?: string,"p_type"?: string,"p_view": string }; Returns: {
+              "asset_id": string,"asset_name": string,"assignee_name": string,"assignee_user_id": string,"group_name": string,"id": string,"priority": string,"status": string,"tag": string,"ticket_no": number,"ticket_type": string,"title": string
+            }[]
+                           },
 "location_asset_counts":
 { Args: Record<PropertyKey, never>; Returns: {
               "assets": number,"location_id": string,"overdue": number
@@ -2080,9 +2085,29 @@ isOneToOne: false
 "take_ticket":
 { Args: { "p_ticket_id": string }; Returns: undefined
                            },
+"ticket_assignees":
+{ Args: { "p_ticket_id": string }; Returns: {
+              "display_name": string,"role": string,"user_id": string
+            }[]
+                           },
+"ticket_counts":
+{ Args: { "p_group_id"?: string,"p_priority"?: string,"p_status"?: string,"p_term"?: string,"p_type"?: string }; Returns: {
+              "all": number,"mine": number,"my_groups": number,"unassigned": number
+            }[]
+                           },
+"ticket_detail":
+{ Args: { "p_ticket_id": string }; Returns: {
+              "actions": (string)[],"asset_id": string,"asset_name": string,"assignee_name": string,"assignee_role": string,"assignee_user_id": string,"assignment_group_id": string,"backup_name": string,"created_at": string,"details": string,"group_name": string,"id": string,"lead_name": string,"location_id": string,"obligation_due_date": string,"obligation_name": string,"priority": string,"reported_by_name": string,"reported_by_user_id": string,"status": string,"tag": string,"ticket_no": number,"ticket_type": string,"title": string
+            }[]
+                           },
 "ticket_people":
 { Args: Record<PropertyKey, never>; Returns: {
               "display_name": string,"user_id": string
+            }[]
+                           },
+"ticket_timeline":
+{ Args: { "p_ticket_id": string }; Returns: {
+              "actor_name": string,"actor_user_id": string,"created_at": string,"data": Json,"id": string,"kind": string,"note": string,"to_name": string
             }[]
                            },
 "transfer_asset":
