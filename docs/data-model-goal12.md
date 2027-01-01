@@ -1,6 +1,6 @@
 # Goal 12 design: tickets (stories 12.0 to 12.14)
 
-**Status:** plan accepted by the owner, 1 Jan 2027. Docs only, nothing built. This is the first Phase 2 goal.
+**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 and 12.3 (status in `stories-tracker.md`). This is the first Phase 2 goal.
 
 **Goal:** a ServiceNow-like ticket system tied to assets. A service close to its due date opens one ticket in the right group. The lead gives it to an engineer, the engineer finishes it on a phone, and the service history and next due date update once. Breakdowns and requests follow the same path.
 
@@ -49,6 +49,15 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L3 | 12.9 | Can a person turn ticket emails off | The existing email switch covers both, renamed "Email me alerts and tickets" |
 | L4 | 12.10 | A member leaves the company with open tickets | The job puts them back to New in the same group and alerts the lead |
 | L5 | 12.11 | Limits on vendor emails | One per ticket per hour, 50 per tenant per day |
+| L6 | 12.3 | Can an engineer refuse after starting | No, only while assigned. After that, hold it or ask the lead (drawn this way in 12.1) |
+| L7 | 12.3 | Status after a reassign while in progress or on hold | Assigned, so the new person presses Start (drawn this way in 12.1) |
+| L8 | 12.3 | Is the backup used again after a move or a reopen | Yes, `backup_at` is cleared. Only a person can move or reopen, so nothing loops by itself |
+| L9 | 12.3 | A ticket with no group (normal until 12.7) | Nobody can take or assign it until someone moves it to a group |
+| L10 | 12.3 | A group is switched off while it has tickets | It keeps them, and its people carry on. Nothing can be moved into it. A reopened ticket goes back to the group it had |
+| L11 | 12.3 | Which assets take a ticket | Any live asset that is not disposed. A disposed asset takes no new ticket and no reopen; its open tickets can still be worked on or cancelled |
+| L12 | 12.3 | What the reporter needs to cancel or comment | `ticket.create`, so someone who lost that right only looks. Every action also needs `ticket.view` |
+| L13 | 12.3 | Comments on a done or cancelled ticket | Allowed |
+| L14 | 12.3 | One timeline line per action, but a refusal can hand over to the backup | Two lines and two events: `refused` by the person, then `backup` by the system (§7 lists both, and 12.1 draws both) |
 
 ## 2. Facts checked in the code (1 Jan 2027)
 
@@ -142,6 +151,15 @@ All follow the 1.4 pattern with the 6.1 scope clause on `asset_id` where there i
 ### 4.3 `ticket_event` (12.3, domain `ticket`)
 
 `ticket_id`, `asset_id` (for scope), `kind`, `actor_user_id` (null means the system), `note` (up to 2,000), `data jsonb` (from and to, and the rule that chose the group), `created_at`. Append-only, written only by the actions. This is the timeline every ticket viewer can read; `audit_log` needs its own right.
+
+As built in 12.3:
+
+- **Kinds:** opened, assigned, moved, started, held, resumed, refused, backup, edited, cancelled, reopened, commented. Later stories add theirs to the check. Taking a ticket is `assigned` with the actor as the new assignee (§7).
+- **No audit trigger on this table.** It is append-only and already the record of who did what. `ticket` has one.
+- **Two families of outbox events**, as for assets. `ticket.insert` and `ticket.update` come from the audit trigger, one per changed row. `ticket.<kind>` comes from the action, one per timeline row, with `ticket_event_id` in the payload. A reader lists the kinds it wants, as `fan_out_events` does. Matching `ticket.%` counts an action twice.
+- **The payload** has the ticket number, title, status, asset, group, assignee, reporter and actor, and no reason or comment text. 12.9 adds the recipients (§7).
+- **`private.lock_ticket`** holds the whole "Who" column of §3. Later actions (finish, vendor email, photos) call it too.
+- **Names:** `raise_ticket`, `assign_ticket`, `take_ticket`, `move_ticket`, `start_ticket`, `hold_ticket`, `resume_ticket`, `refuse_ticket`, `edit_ticket`, `cancel_ticket`, `reopen_ticket`, `comment_ticket`.
 
 ### 4.4 `ticket_rule` and `ticket_setting` (12.7, domain `ticket_config`)
 
