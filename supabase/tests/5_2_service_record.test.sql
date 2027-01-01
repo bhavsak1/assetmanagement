@@ -2,7 +2,7 @@
 -- docs/data-model-goal5.md §12. Uses the seed (tenant A active in Asia/Kolkata, INR; B read_only; a1 in A and B,
 -- no groups; planner.a ...a0003, tech.a ...a0004) and supabase/test_harness.sql.
 begin;
-select plan(91);
+select plan(95);
 
 create function pg_temp.d(n int) returns date language sql as $$
   select (now() at time zone 'Asia/Kolkata')::date + n;
@@ -193,6 +193,12 @@ select is(pg_temp.events('late', 'obligation.completed'), 1::bigint, 'one obliga
 select is(pg_temp.outbox(format($$aggregate_id = %L and event_type like 'service_record.%%'$$, pg_temp.rec('late', pg_temp.d(0)))), 1::bigint, 'the record''s audit event, once');
 select lives_ok($$select pg_temp.done('fix-early', pg_temp.d(0))$$, 'fixed, done early');
 select is(pg_temp.next('fix-early'), (pg_temp.d(20) + interval '3 months')::date, 'fixed early: clears this period');
+-- The obligation form sends the whole rule on every save: only a changed value moves the date.
+select is(pg_temp.upd($$update public.obligation set anchor = 'fixed', interval_count = 3, interval_unit = 'month', first_due_date = pg_temp.d(20),
+  notes = 'check belt' where id = pg_temp.ob('fix-early')$$), 1, 'same rule saved with new notes');
+select is(pg_temp.next('fix-early'), (pg_temp.d(20) + interval '3 months')::date, 'same rule: next due stays');
+select lives_ok($$update public.obligation set first_due_date = pg_temp.d(25) where id = pg_temp.ob('fix-early')$$, 'real rule edit');
+select is(pg_temp.next('fix-early'), pg_temp.d(25), 'real rule edit: next due recomputed');
 select lives_ok($$select pg_temp.done('fix-on', pg_temp.d(0))$$, 'fixed, on time');
 select is(pg_temp.next('fix-on'), (pg_temp.d(0) + interval '3 months')::date, 'fixed on time: next slot');
 select lives_ok($$select pg_temp.done('fix-missed', pg_temp.d(0))$$, 'fixed, missed several');

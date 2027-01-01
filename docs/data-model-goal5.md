@@ -94,7 +94,7 @@ Same shape as 3.7 `status_ids`: columns on `asset_category`, null = inherit from
   - `completion`: `D + step`, early or late. Quarterly due 31 Mar, done 15 Apr → 15 Jul; done 17 Mar → 17 Jun.
   - `fixed`: the first slot after `greatest(D, current_due)`. Done early (17 Mar, due 31 Mar) → 30 Jun. Done late (15 Apr) → 30 Jun. Missed several (due 31 Mar, done 10 Sep) → 30 Sep: one completion clears the backlog; missed periods stay visible as overdue time in history.
 - **Time zone:** due dates are calendar dates (`date`, like coverage). "Today" is `now() at time zone tenant.time_zone`, as `tenant_today()`.
-- A rule edit (count, unit, anchor, first due) recomputes `next_due_date` by the "insert" rule. The audit row shows it.
+- A rule edit (count, unit, anchor, first due) recomputes `next_due_date` by the "insert" rule. The audit row shows it. Saving the same rule values again changes nothing (the form sends the whole rule on every save).
 
 ## 4. Due soon setting
 
