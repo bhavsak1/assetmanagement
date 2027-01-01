@@ -1307,6 +1307,124 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ticket": {
+                  Row: {
+                    "asset_id": string,"assignee_user_id": string | null,"assignment_group_id": string | null,"backup_at": string | null,"cancelled_by_user_id": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"details": string | null,"finished_at": string | null,"held_at": string | null,"id": string,"obligation_due_date": string | null,"obligation_id": string | null,"priority": string,"reported_by_user_id": string | null,"started_at": string | null,"status": string,"tenant_id": string,"ticket_no": number,"ticket_type": string,"title": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asset_id": string,"assignee_user_id"?: string | null,"assignment_group_id"?: string | null,"backup_at"?: string | null,"cancelled_by_user_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"details"?: string | null,"finished_at"?: string | null,"held_at"?: string | null,"id"?: string,"obligation_due_date"?: string | null,"obligation_id"?: string | null,"priority": string,"reported_by_user_id"?: string | null,"started_at"?: string | null,"status"?: string,"tenant_id": string,"ticket_no": number,"ticket_type": string,"title": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "asset_id"?: string,"assignee_user_id"?: string | null,"assignment_group_id"?: string | null,"backup_at"?: string | null,"cancelled_by_user_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"details"?: string | null,"finished_at"?: string | null,"held_at"?: string | null,"id"?: string,"obligation_due_date"?: string | null,"obligation_id"?: string | null,"priority"?: string,"reported_by_user_id"?: string | null,"started_at"?: string | null,"status"?: string,"tenant_id"?: string,"ticket_no"?: number,"ticket_type"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ticket_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "user_profile"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ticket_tenant_id_asset_id_fkey"
+      columns: ["tenant_id","asset_id"]
+isOneToOne: false
+      referencedRelation: "asset"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "ticket_tenant_id_asset_id_fkey"
+      columns: ["tenant_id","asset_id"]
+isOneToOne: false
+      referencedRelation: "asset_view"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "ticket_tenant_id_assignee_user_id_fkey"
+      columns: ["tenant_id","assignee_user_id"]
+isOneToOne: false
+      referencedRelation: "tenant_membership"
+      referencedColumns: ["tenant_id","user_id"]
+    },{
+      foreignKeyName: "ticket_tenant_id_assignment_group_id_fkey"
+      columns: ["tenant_id","assignment_group_id"]
+isOneToOne: false
+      referencedRelation: "assignment_group"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "ticket_tenant_id_cancelled_by_user_id_fkey"
+      columns: ["tenant_id","cancelled_by_user_id"]
+isOneToOne: false
+      referencedRelation: "tenant_membership"
+      referencedColumns: ["tenant_id","user_id"]
+    },{
+      foreignKeyName: "ticket_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenant"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ticket_tenant_id_obligation_id_fkey"
+      columns: ["tenant_id","obligation_id"]
+isOneToOne: false
+      referencedRelation: "obligation"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "ticket_tenant_id_reported_by_user_id_fkey"
+      columns: ["tenant_id","reported_by_user_id"]
+isOneToOne: false
+      referencedRelation: "tenant_membership"
+      referencedColumns: ["tenant_id","user_id"]
+    },{
+      foreignKeyName: "ticket_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "user_profile"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ticket_event": {
+                  Row: {
+                    "actor_user_id": string | null,"asset_id": string,"created_at": string,"data": NonNullable<Json>,"id": string,"kind": string,"note": string | null,"tenant_id": string,"ticket_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_user_id"?: string | null,"asset_id": string,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"kind": string,"note"?: string | null,"tenant_id": string,"ticket_id": string
+                  }
+                  Update: {
+                    "actor_user_id"?: string | null,"asset_id"?: string,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"kind"?: string,"note"?: string | null,"tenant_id"?: string,"ticket_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ticket_event_tenant_id_actor_user_id_fkey"
+      columns: ["tenant_id","actor_user_id"]
+isOneToOne: false
+      referencedRelation: "tenant_membership"
+      referencedColumns: ["tenant_id","user_id"]
+    },{
+      foreignKeyName: "ticket_event_tenant_id_asset_id_fkey"
+      columns: ["tenant_id","asset_id"]
+isOneToOne: false
+      referencedRelation: "asset"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "ticket_event_tenant_id_asset_id_fkey"
+      columns: ["tenant_id","asset_id"]
+isOneToOne: false
+      referencedRelation: "asset_view"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "ticket_event_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenant"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ticket_event_tenant_id_ticket_id_fkey"
+      columns: ["tenant_id","ticket_id"]
+isOneToOne: false
+      referencedRelation: "ticket"
+      referencedColumns: ["tenant_id","id"]
+    }
+                  ]
                 },"user_group_assignment": {
                   Row: {
                     "created_at": string,"created_by": string | null,"deleted_at": string | null,"effective_from": string,"effective_to": string | null,"id": string,"scope_profile_id": string | null,"security_group_id": string,"tenant_id": string,"updated_at": string,"updated_by": string | null,"user_id": string
@@ -1744,10 +1862,16 @@ isOneToOne: false
               "action": string,"actor_name": string,"actor_type": string,"hidden_fields": (string)[],"id": string,"new_data": Json,"occurred_at": string,"old_data": Json
             }[]
                            },
+"assign_ticket":
+{ Args: { "p_ticket_id": string,"p_user_id": string }; Returns: undefined
+                           },
 "assignment_group_people":
 { Args: Record<PropertyKey, never>; Returns: {
               "assignment_group_id": string,"display_name": string,"role": string,"user_id": string
             }[]
+                           },
+"cancel_ticket":
+{ Args: { "p_reason": string,"p_ticket_id": string }; Returns: undefined
                            },
 "category_defaults":
 { Args: { "p_category_id": string }; Returns: {
@@ -1770,6 +1894,9 @@ isOneToOne: false
               "change": string,"domain_code": string,"group_name": string,"operation_code": string,"security_group_id": string
             }[]
                            },
+"comment_ticket":
+{ Args: { "p_comment": string,"p_ticket_id": string }; Returns: undefined
+                           },
 "complete_obligation":
 { Args: { "p_certificate_expiry"?: string,"p_cost"?: number,"p_currency"?: string,"p_done_by"?: string,"p_done_on": string,"p_notes"?: string,"p_obligation_id": string,"p_outcome"?: string,"p_vendor_id"?: string }; Returns: string
                            },
@@ -1790,6 +1917,9 @@ isOneToOne: false
 "discard_change_set":
 { Args: { "p_change_set_id": string }; Returns: undefined
                            },
+"edit_ticket":
+{ Args: { "p_priority"?: string,"p_ticket_id": string,"p_title"?: string }; Returns: undefined
+                           },
 "explain_access":
 { Args: { "p_asset_id"?: string,"p_domain": string,"p_operation": string,"p_user_id": string }; Returns: {
               "draft": string,"effective_from": string,"effective_to": string,"group_name": string,"note": string,"outcome": string,"scope_profile_id": string,"scope_profile_name": string,"security_group_id": string
@@ -1799,6 +1929,9 @@ isOneToOne: false
 { Args: { "p_entity": string }; Returns: {
               "code": string,"id": string
             }[]
+                           },
+"hold_ticket":
+{ Args: { "p_reason": string,"p_ticket_id": string }; Returns: undefined
                            },
 "import_commit":
 { Args: { "p_batch_id": string }; Returns: Json
@@ -1887,8 +2020,23 @@ isOneToOne: false
 "merge_vendor":
 { Args: { "p_from_id": string,"p_into_id": string }; Returns: undefined
                            },
+"move_ticket":
+{ Args: { "p_assignment_group_id": string,"p_reason": string,"p_ticket_id": string }; Returns: undefined
+                           },
 "preview_asset_tag":
 { Args: { "p_category_id"?: string,"p_location_id"?: string,"p_pattern": string }; Returns: string
+                           },
+"raise_ticket":
+{ Args: { "p_asset_id": string,"p_details"?: string,"p_ticket_type": string,"p_title": string }; Returns: string
+                           },
+"refuse_ticket":
+{ Args: { "p_reason": string,"p_ticket_id": string }; Returns: undefined
+                           },
+"reopen_ticket":
+{ Args: { "p_ticket_id": string }; Returns: undefined
+                           },
+"resume_ticket":
+{ Args: { "p_ticket_id": string }; Returns: undefined
                            },
 "revoke_api_key":
 { Args: { "p_key_id": string }; Returns: string
@@ -1925,6 +2073,12 @@ isOneToOne: false
                            },
 "set_integration_user_status":
 { Args: { "p_status": string,"p_user_id": string }; Returns: string
+                           },
+"start_ticket":
+{ Args: { "p_ticket_id": string }; Returns: undefined
+                           },
+"take_ticket":
+{ Args: { "p_ticket_id": string }; Returns: undefined
                            },
 "ticket_people":
 { Args: Record<PropertyKey, never>; Returns: {

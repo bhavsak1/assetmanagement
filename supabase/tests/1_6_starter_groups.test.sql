@@ -205,6 +205,11 @@ select id, id, 'row' from public.tenant where id in ('00000000-0000-0000-0000-00
 insert into public.assignment_group_member (tenant_id, assignment_group_id, user_id, role)
 select id, id, ('00000000-0000-0000-0000-0000000' || right(id::text, 1) || '0001')::uuid, 'lead'
 from public.tenant where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+-- 12.3: one ticket per tenant with one timeline row.
+insert into public.ticket (id, tenant_id, ticket_no, ticket_type, asset_id, title, priority)
+select id, tenant_id, 999999, 'request', id, 'row', 'low' from public.asset where name in ('a-row', 'b-row');
+insert into public.ticket_event (tenant_id, ticket_id, asset_id, kind)
+select tenant_id, id, asset_id, 'opened' from public.ticket where title = 'row';
 select is(array(select name from tenant_table where pg_temp.count_rows(name, $$tenant_id = '00000000-0000-0000-0000-00000000000b'$$) = 0 order by 1),
           '{}', 'every public tenant_id table holds tenant B rows to hide');
 -- One test per tenant A user, each acting as that user over every table. Plain queries, so RLS decides.
