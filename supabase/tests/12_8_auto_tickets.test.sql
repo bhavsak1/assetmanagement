@@ -362,10 +362,12 @@ select is(pg_temp.tk('T128 first'), 'new 1', 'the first one opens');
 select is(pg_temp.tk('T128 moving'), null, 'a service completed meanwhile gets no ticket for its next date yet');
 drop trigger t128_complete on public.ticket;
 
--- Nobody is alerted yet (12.9): the fan-out drops ticket events.
+-- 12.9: a ticket the job opened with no group is told to the managers, and no person is named as the one who did it.
 select private.fan_out_events();
-select is((select count(*)::int from private.outbox_event where event_type like 'ticket.%' and published_at is null), 0, 'ticket events are marked as read');
-select is((select count(*)::int from public.notification where event_type like 'ticket%'), 0, 'and alert nobody');
+select is((select count(*)::int from private.outbox_event where event_type like 'ticket.%' and published_at is null), 0, 'the fan-out takes the ticket events');
+select results_eq($$select distinct user_id, payload ->> 'actor_user_id' from public.notification where payload ->> 'ticket_id' = pg_temp.tid('T128 first')::text
+    and user_id in ('00000000-0000-0000-0000-0000000a0002', '00000000-0000-0000-0000-0000000a0004')$$,
+  $$values ('00000000-0000-0000-0000-0000000a0002'::uuid, null::text)$$, 'and alerts the Plant Manager, not the Technician');
 
 select is((select count(*)::int from cron.job where jobname = 'assetly_ticket' and schedule = '*/5 * * * *' and command = 'select private.run_ticket_job()'), 1,
           'the job is scheduled');

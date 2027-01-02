@@ -401,7 +401,7 @@ export function buildApp({ verify, withUser, withKey, logger = false, corsOrigin
     return reply.code(204).send();
   });
 
-  // Story 9.1: the daily email summary, called by Cloud Scheduler with a Google OIDC token. Outside /v1.
+  // Story 9.1 and 12.9: the daily email summary and ticket emails, called by Cloud Scheduler with a Google OIDC token. Outside /v1.
   if (jobs) {
     app.post('/jobs/email', async (req, reply) => {
       const token = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1];

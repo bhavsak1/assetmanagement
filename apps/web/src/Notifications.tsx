@@ -3,37 +3,51 @@ import { Link, useLocation } from 'react-router'
 import { showDate, tenantToday, useTenant } from './Coverage'
 import { t } from './i18n'
 import { supabase } from './supabase'
+import { ticketNo } from './Tickets'
 import type { Tables } from './types/database'
 
 // Story 9.1 (docs/data-model-goal9.md §11). No screen exists in docs/assetly-screens.html; this follows the shell
 // and card styles. RLS returns only the user's own alerts that they may still see.
 // Story 11.4 (DECIDE 1 to 3): tabs by type with unread counts, one row per alert (repeats folded), unread in bold.
 type Row = Pick<Tables<'notification'>, 'id' | 'event_type' | 'asset_id' | 'payload' | 'read_at' | 'created_at'>
-type Payload = { name?: string; asset_name?: string; asset_tag?: string; next_due_date?: string; end_date?: string }
+// Story 12.9: ticket alerts carry the ticket too, and who did it (null: the system).
+type Payload = {
+  name?: string; asset_name?: string; asset_tag?: string; next_due_date?: string; end_date?: string
+  ticket_id?: string; ticket_no?: number; title?: string; to_you?: boolean; assignment_group_id?: string | null; actor_user_id?: string | null
+}
 const n = t.notifications
 
 export const GROUPS = {
   overdue: ['obligation.overdue'],
   due_soon: ['obligation.due_soon'],
   coverage: ['coverage.expiring', 'coverage.expired'],
+  tickets: ['ticket.opened', 'ticket.reopened', 'ticket.moved', 'ticket.assigned', 'ticket.refused', 'ticket.backup', 'ticket.undone', 'ticket.done', 'ticket.cancelled'],
 } as const
 type Tab = 'all' | keyof typeof GROUPS
-const TABS: Tab[] = ['all', 'overdue', 'due_soon', 'coverage']
+const TABS: Tab[] = ['all', 'tickets', 'overdue', 'due_soon', 'coverage']
 
 const unreadCount = async (types?: readonly string[]) => {
   const q = supabase.from('notification').select('id', { count: 'exact', head: true }).is('read_at', null)
   return (await (types ? q.in('event_type', types) : q)).count ?? 0
 }
 
+// Three ticket events read differently for some readers or causes.
+function typeText(type: string, p: Payload) {
+  if (type === 'ticket.opened' && !p.assignment_group_id) return n.types['ticket.openedNoGroup']
+  if (type === 'ticket.backup' && p.to_you) return n.types['ticket.backupYou']
+  if (type === 'ticket.cancelled' && !p.actor_user_id) return n.types['ticket.cancelledAuto']
+  return n.types[type as keyof typeof n.types] ?? n.types.other
+}
+
 export type Alert = { row: Row; ids: string[]; unread: boolean }
 
-// The same alert for the same asset and item, raised again, shows once: the newest, unread if any copy is.
+// The same alert for the same asset and item (or ticket), raised again, shows once: the newest, unread if any copy is.
 // Rows arrive newest first.
 export function foldAlerts(rows: Row[]): Alert[] {
   const by = new Map<string, Alert>()
   for (const r of rows) {
     const p = (r.payload ?? {}) as Payload
-    const key = `${r.event_type}|${r.asset_id}|${p.name ?? ''}`
+    const key = `${r.event_type}|${r.asset_id}|${p.ticket_id ?? p.name ?? ''}`
     const a = by.get(key)
     if (a) {
       a.ids.push(r.id)
@@ -171,17 +185,24 @@ export function NotificationsPage({ tenantId, userId }: { tenantId: string; user
             <tbody>
               {alerts.map(({ row: r, ids, unread }) => {
                 const p = (r.payload ?? {}) as Payload
-                const type = n.types[r.event_type as keyof typeof n.types] ?? n.types.other
-                const tone = r.event_type === 'obligation.overdue' || r.event_type === 'coverage.expired' ? 'error' : 'warn'
+                const onOpen = () => void (unread ? markRead(ids) : null)
+                const tone = r.event_type === 'obligation.overdue' || r.event_type === 'coverage.expired' ? 'error' : p.ticket_id ? 'brand' : 'warn'
                 return (
                   <tr key={r.id} className={unread ? 'unread' : ''}>
                     <td>
                       {unread && <span className="sr-only">{n.unread}: </span>}
-                      <span className={`tag status ${tone}`}>{type}</span> {p.name}
+                      <span className={`tag status ${tone}`}>{typeText(r.event_type, p)}</span>{' '}
+                      {p.ticket_id && p.ticket_no ? (
+                        <Link className="row-link" to={`/tickets/${p.ticket_id}`} onClick={onOpen}>
+                          {ticketNo(p.ticket_no)} {p.title}
+                        </Link>
+                      ) : (
+                        p.name
+                      )}
                       {ids.length > 1 && <span className="muted"> · {n.repeats.replace('{n}', String(ids.length))}</span>}
                     </td>
                     <td>
-                      <Link className="row-link" to={`/assets/${r.asset_id}`} onClick={() => void (unread ? markRead(ids) : null)}>
+                      <Link className="row-link" to={`/assets/${r.asset_id}`} onClick={onOpen}>
                         {p.asset_name}
                         {p.asset_tag && ` (${p.asset_tag})`}
                       </Link>

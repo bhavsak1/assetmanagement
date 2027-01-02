@@ -329,10 +329,10 @@ select isnt_empty(
   $$select 1 from public.audit_log where table_name = 'ticket' and record_id = pg_temp.one() and action = 'update'
     and actor_user_id = '00000000-0000-0000-0000-000000012302' and new_data ->> 'status' = 'cancelled'$$,
   'the audit log has the change and the person');
--- No alert before 12.9: the fan-out passes ticket events by.
+-- Who is alerted is in 12_9_ticket_alerts.
 select lives_ok($$select private.fan_out_events()$$, 'the fan-out runs');
-select is_empty($$select 1 from private.outbox_event where event_type like 'ticket.%' and published_at is null$$, 'ticket events are marked published');
-select is_empty($$select 1 from public.notification where event_type like 'ticket.%'$$, 'and alert nobody');
+select is_empty($$select 1 from private.outbox_event where event_type like 'ticket.%' and published_at is null$$, 'it takes the ticket events');
+select isnt_empty($$select 1 from public.notification where event_type = 'ticket.assigned' and payload ->> 'ticket_id' = pg_temp.one()::text$$, 'and alerts people');
 
 -- ---------------------------------------------------------------- 5. Who a ticket can go to.
 create function pg_temp.assign_to(p_who text) returns void language sql as $$

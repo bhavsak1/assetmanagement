@@ -42,9 +42,9 @@
     "bell": "Alerts",
     "bellUnread": "Alerts, {count} unread",
     "markAll": "Mark all as read",
-    "emailDigest": "Email me a daily summary",
-    "emailHint": "One email at 8:00 with alerts you have not read yet. Alerts always show here.",
-    "tabs": { "all": "All", "overdue": "Overdue", "due_soon": "Due soon", "coverage": "Coverage" },
+    "emailDigest": "Email me alerts and tickets",
+    "emailHint": "Tickets: within about 15 minutes, all in one email. Services and coverage: one email at 8:00 with what you have not read yet. Alerts always show here.",
+    "tabs": { "all": "All", "overdue": "Overdue", "due_soon": "Due soon", "coverage": "Coverage", "tickets": "Tickets" },
     "unreadOnly": "Unread only",
     "alert": "Alert",
     "asset": "Asset",
@@ -52,7 +52,7 @@
     "when": "Received",
     "unread": "Unread",
     "repeats": "{n} alerts",
-    "none": "No alerts yet. Overdue and due-soon services and expiring coverage show here.",
+    "none": "No alerts yet. Tickets, overdue and due-soon services and expiring coverage show here.",
     "noneHere": "No alerts here.",
     "failed": "Could not save. Try again.",
     "types": {
@@ -60,6 +60,18 @@
       "obligation.due_soon": "Due soon",
       "coverage.expiring": "Coverage expiring",
       "coverage.expired": "Coverage expired",
+      "ticket.opened": "New ticket",
+      "ticket.openedNoGroup": "New ticket, no group yet",
+      "ticket.reopened": "Open again",
+      "ticket.moved": "Moved to another group",
+      "ticket.assigned": "Assigned to you",
+      "ticket.refused": "Refused",
+      "ticket.backup": "Given to the backup",
+      "ticket.backupYou": "Assigned to you as backup",
+      "ticket.done": "Finished",
+      "ticket.undone": "Work undone, open again",
+      "ticket.cancelled": "Cancelled",
+      "ticket.cancelledAuto": "Cancelled automatically",
       "other": "Alert"
     }
   },
@@ -361,7 +373,7 @@
       "name": "Name",
       "lead": "Lead",
       "noLead": "No lead",
-      "leadHint": "Assigns the tickets, and is told about new, refused and late ones.",
+      "leadHint": "Assigns the tickets, and is told about new and refused ones.",
       "backup": "Backup",
       "noBackup": "No backup",
       "backupHint": "Gets a ticket that is refused, or that nobody has in time.",
@@ -1164,13 +1176,13 @@
         "ok": "Assign",
         "who": "Who does the work",
         "choose": "Choose a person",
-        "hint": "People in {group} who may work on this asset.",
+        "hint": "People in {group} who may work on this asset. The one you choose gets an alert.",
         "none": "Nobody else in {group} may work on this asset. Move the ticket to another group, or add people to this one."
       },
       "move": {
         "title": "Move {no} to another group",
         "titleFirst": "Move {no} to a group",
-        "hint": "The ticket goes back to New, with no one on it.",
+        "hint": "The ticket goes back to New, with no one on it. The lead of the new group gets an alert.",
         "ok": "Move",
         "choose": "Choose a group",
         "none": "There is no other active group."
@@ -1187,7 +1199,7 @@
       },
       "refuse": {
         "title": "Refuse {no}",
-        "hint": "It goes to the group's backup once. After that, or with no backup, it goes back to New.",
+        "hint": "It goes to the group's backup once. After that, or with no backup, it goes back to New. The lead gets an alert.",
         "ok": "Refuse"
       },
       "cancel": {
@@ -1269,9 +1281,9 @@
     "failed": "Could not send this. What you wrote is still here. Try again.",
     "sent": "Sent as {no}",
     "sentPlain": "Sent",
-    "sentLine": "It is in the Tickets list now. Open the ticket to follow it.",
-    "sentGroup": "{group} has it now. Open the ticket to follow it.",
-    "sentNoGroup": "No group has it yet. It waits in the Tickets list until someone gives it to a group.",
+    "sentLine": "It is in the Tickets list now. You get an alert when it is done.",
+    "sentGroup": "{group} has it now. You get an alert when it is done.",
+    "sentNoGroup": "No group has it yet. The people who manage tickets are told. You get an alert when it is done.",
     "back": "Back to the asset",
     "openTicket": "Open the ticket"
   },
