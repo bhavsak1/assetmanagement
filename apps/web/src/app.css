@@ -1365,6 +1365,13 @@ tr.unread .row-link {
   font-weight: var(--weight-semibold);
 }
 
+/* 12.9: a ticket title can be long; it wraps, so a phone shows it whole. */
+.list .alerts td:first-child {
+  min-width: 260px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* 11.4: unread alerts carry a dot; the word "Unread" is for screen readers. */
 tr.unread td:first-child::before {
   content: '';

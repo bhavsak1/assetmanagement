@@ -3,6 +3,9 @@
 **Status:** built 4 Nov 2026, In review. The owner chose Resend for N5 and accepted the leans for N1 to N4 and N6 to
 N11 (4 Nov 2026). Not pushed to staging; email needs the owner steps in §14 first.
 
+**Changed in 12.9:** the switch is now "Email me alerts and tickets" and covers ticket emails too; the summary leaves
+ticket alerts out; the jobs role has two more functions (docs/data-model-goal12.md §7).
+
 **As built (differences from the design below):**
 - Migrations: `9_1_coverage_events` (4.4/8.6 `refresh_coverage_state` plus the event), `9_1_notification` (helper
   `private.user_can`, table, RLS, switch, fan-out, `pg_cron` every minute), `9_1_notification_email` (summary table,

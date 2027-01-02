@@ -96,15 +96,49 @@ test('page lists alerts as rows in the tenant date format, unread marked for scr
 test('tabs filter by type and show unread counts; unread only filters read_at', async () => {
   await render(<NotificationsPage tenantId="t1" userId="u1" />)
   const tabs = [...container.querySelectorAll('[role="tab"]')]
-  expect(tabs.map((b) => b.textContent)).toEqual([`${n.tabs.all} · 1`, `${n.tabs.overdue} · 1`, `${n.tabs.due_soon} · 1`, `${n.tabs.coverage} · 1`])
+  expect(tabs.map((b) => b.textContent)).toEqual([`${n.tabs.all} · 1`, `${n.tabs.tickets} · 1`, `${n.tabs.overdue} · 1`, `${n.tabs.due_soon} · 1`, `${n.tabs.coverage} · 1`])
   db.calls = []
-  await act(async () => (tabs[3] as HTMLButtonElement).click())
+  await act(async () => (tabs[4] as HTMLButtonElement).click())
   expect(db.calls).toContain(`notification.in:["event_type",${JSON.stringify(GROUPS.coverage)}]`)
-  expect(tabs[3]!.getAttribute('aria-selected')).toBe('true')
+  expect(tabs[4]!.getAttribute('aria-selected')).toBe('true')
   db.calls = []
   const only = [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')][1]!
   await act(async () => only.click())
   expect(db.calls).toContain('notification.is:["read_at",null]')
+})
+
+// Story 12.9.
+const ticket = (id: string, type: string, more = {}) => ({
+  ...row(id, false), event_type: `ticket.${type}`, asset_id: 'a-1',
+  payload: { ticket_id: `t-${id}`, ticket_no: 12, title: 'Oil leak', asset_name: 'Lathe', asset_tag: 'AST-1', assignment_group_id: 'g1', actor_user_id: 'u2', ...more },
+})
+
+test('ticket alerts: what happened, and a link to the ticket that marks it as read', async () => {
+  db.results.notification = { data: [ticket('1', 'assigned'), ticket('2', 'backup', { to_you: true })], count: 2, error: null }
+  await render(<NotificationsPage tenantId="t1" userId="u1" />)
+  const rows = [...container.querySelectorAll('tbody tr')]
+  expect(rows[0]!.textContent).toContain('Assigned to you T-12 Oil leak')
+  expect(rows[1]!.textContent).toContain('Assigned to you as backup')
+  const links = [...rows[0]!.querySelectorAll('a')]
+  expect(links.map((a) => a.getAttribute('href'))).toEqual(['/tickets/t-1', '/assets/a-1'])
+  db.calls = []
+  await act(async () => links[0]!.click())
+  expect(db.calls).toContain('notification.update:["read_at"]')
+  expect(db.calls).toContain('notification.in:["id",["1"]]')
+})
+
+test('ticket alerts: no group, and a cancel by the system does not read as one by a person', async () => {
+  db.results.notification = { data: [
+    ticket('1', 'opened', { assignment_group_id: null }), ticket('2', 'cancelled', { actor_user_id: null, reason: 'paused' }), ticket('3', 'cancelled'), ticket('4', 'backup', { to_you: false }),
+  ], count: 4, error: null }
+  await render(<NotificationsPage tenantId="t1" userId="u1" />)
+  const tags = [...container.querySelectorAll('tbody .tag')].map((x) => x.textContent)
+  expect(tags).toEqual(['New ticket, no group yet', 'Cancelled automatically', 'Cancelled', 'Given to the backup'])
+})
+
+test('every ticket event of the tab has its own text, and two tickets on one asset are two alerts', () => {
+  for (const type of GROUPS.tickets) expect(n.types[type]).toBeTruthy()
+  expect(foldAlerts([ticket('1', 'opened'), ticket('2', 'opened')])).toHaveLength(2)
 })
 
 test('mark all as read updates read_at only on unread rows', async () => {
@@ -118,6 +152,7 @@ test('mark all as read updates read_at only on unread rows', async () => {
 
 test('the email switch calls set_email_digest', async () => {
   await render(<NotificationsPage tenantId="t1" userId="u1" />)
+  expect(container.textContent).toContain('Email me alerts and tickets')
   const box = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!
   expect(box.checked).toBe(true)
   await act(async () => box.click())

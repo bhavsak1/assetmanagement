@@ -103,9 +103,7 @@ test('a breakdown: the asset on top, limits on the boxes, then Sent as T-132 wit
     [r.openTicket, '/tickets/t132'],
   ])
   expect(container.querySelector('form')).toBeNull()
-  expect(container.textContent).toContain('Pune mechanical has it now.')
-  // Alerts come in 12.9: nothing may promise them yet.
-  expect(container.textContent).not.toMatch(/alert/i)
+  expect(container.textContent).toContain('Pune mechanical has it now. You get an alert when it is done.')
 })
 
 test('no rule fitted: it says that no group has it yet', async () => {
@@ -115,7 +113,8 @@ test('no rule fitted: it says that no group has it yet', async () => {
   await send()
   expect(container.querySelector('h1')!.textContent).toBe('Sent as T-132')
   expect(container.textContent).toContain(r.sentNoGroup)
-  expect(container.textContent).not.toMatch(/has it now|alert/i)
+  expect(container.textContent).not.toMatch(/has it now/i)
+  expect(container.textContent).toMatch(/people who manage tickets are told.*You get an alert when it is done/i)
 })
 
 test('a request with details', async () => {

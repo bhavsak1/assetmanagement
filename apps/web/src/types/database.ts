@@ -727,14 +727,14 @@ isOneToOne: false
                   ]
                 },"notification": {
                   Row: {
-                    "asset_id": string,"created_at": string,"domain": string,"emailed_on": string | null,"event_id": string,"event_type": string,"id": string,"payload": NonNullable<Json>,"read_at": string | null,"tenant_id": string,"user_id": string
+                    "asset_id": string,"created_at": string,"domain": string,"emailed_on": string | null,"event_id": string,"event_type": string,"id": string,"payload": NonNullable<Json>,"read_at": string | null,"tenant_id": string,"ticket_email_id": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "asset_id": string,"created_at"?: string,"domain": string,"emailed_on"?: string | null,"event_id": string,"event_type": string,"id"?: string,"payload": NonNullable<Json>,"read_at"?: string | null,"tenant_id": string,"user_id": string
+                    "asset_id": string,"created_at"?: string,"domain": string,"emailed_on"?: string | null,"event_id": string,"event_type": string,"id"?: string,"payload": NonNullable<Json>,"read_at"?: string | null,"tenant_id": string,"ticket_email_id"?: string | null,"user_id": string
                   }
                   Update: {
-                    "asset_id"?: string,"created_at"?: string,"domain"?: string,"emailed_on"?: string | null,"event_id"?: string,"event_type"?: string,"id"?: string,"payload"?: NonNullable<Json>,"read_at"?: string | null,"tenant_id"?: string,"user_id"?: string
+                    "asset_id"?: string,"created_at"?: string,"domain"?: string,"emailed_on"?: string | null,"event_id"?: string,"event_type"?: string,"id"?: string,"payload"?: NonNullable<Json>,"read_at"?: string | null,"tenant_id"?: string,"ticket_email_id"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {

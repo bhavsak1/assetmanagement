@@ -1,6 +1,6 @@
 # Goal 12 design: tickets (stories 12.0 to 12.14)
 
-**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.8 (status in `stories-tracker.md`). This is the first Phase 2 goal.
+**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.9 (status in `stories-tracker.md`). This is the first Phase 2 goal.
 
 **Goal:** a ServiceNow-like ticket system tied to assets. A service close to its due date opens one ticket in the right group. The lead gives it to an engineer, the engineer finishes it on a phone, and the service history and next due date update once. Breakdowns and requests follow the same path.
 
@@ -80,8 +80,15 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L34 | 12.8 | The ticket for this due date is already done | No second one, by the job or by hand |
 | L35 | 12.8 | A paused service is active again | Its ticket goes back to New in the group it had, with nobody on it. With the switch off it comes back only by hand |
 | L36 | 12.8 | Where the ticket shows | A Ticket column after Status on Maintenance (the screens draw it last, where it would be off a laptop screen). Not on the asset page |
+| L37 | 12.9 | A new, moved or refused ticket whose group has no lead, or whose lead may not see it, or that has no group | The people who may manage tickets there are told (`ticket.manage` with the asset in scope: Tenant Admin, Plant Manager, Planner). Each of them gets the alert and the email |
+| L38 | 12.9 | Reopened tickets and undone work (not in the §7 table) | Reopened: as a new ticket, the lead. Undone: the person who has the ticket again, or the lead if nobody has it. Both by email |
+| L39 | 12.9 | What the system does | Opened or reopened by the job: the lead. Cancelled by the job or by an undo: only the person who opened the ticket by hand, as "Cancelled automatically". A due date that follows the service: nobody |
+| L40 | 12.9 | "Email: No" for finished and cancelled | Never emailed, also not in the daily summary. In the app only |
+| L41 | 12.9 | Sharing the 100 emails a day | Daily summaries go first. Ticket emails stop at 60 a day (UTC, as Resend counts). The rest waits and is grouped into fewer emails after 05:30 in India |
+| L42 | 12.9 | The alert was already read in the app | The email still goes, as every ticket gets one (decision 9) |
+| L43 | 12.9 | An engineer whose ticket is given to someone else, moved or cancelled | Not told, as in the §7 table |
 
-L2 and L32 to L36: **confirmed by the owner, 2 Jan 2027**.
+L2 and L32 to L36: **confirmed by the owner, 2 Jan 2027**. L3 and L37 to L43: built, to confirm.
 
 L6 to L31: **confirmed by the owner, 1 Jan 2027**.
 
@@ -247,7 +254,7 @@ As built in 12.8 (migration `12_8_auto_tickets`, tests in `12_8_auto_tickets.tes
 - **Limits:** 500 changes per tenant and step, 4 seconds per run. A run is one transaction and holds the tenant's ticket counter, so it stays under the 8 second limit of a web request. One bad row or tenant is logged as a warning and the rest go on.
 - **Rules:** the match runs once per kind of asset (category, location, criticality), not once per service. A new rule condition on assets must be added to `private.open_due_tickets` too.
 - **System actions:** a system cancel has no `cancelled_by_user_id` and says why in the event (`reason`: `paused` or `removed`). A date that follows the service is an `edited` event with `from_due` and `to_due`.
-- **Alerts:** none yet. The fan-out marks ticket events as read and alerts nobody, so the switch stays off on staging until 12.9.
+- **Alerts:** from 12.9 (§7). Until that is on staging, the switch stays off there.
 
 BL-1 (background jobs monitor) must cover this job too.
 
@@ -262,10 +269,20 @@ BL-1 (background jobs monitor) must cover this job too.
 | `ticket.fix_missed` (12.10) | Lead and assignee | Yes |
 | `ticket.done`, `ticket.cancelled` | Reporter, unless they did it | No |
 
-- The action puts the recipients in the outbox payload. `fan_out_events` checks each with `user_can(..., 'ticket', 'view', asset)` and writes `notification` rows with domain `ticket`.
+- The fan-out works out the recipients from the event's payload (group, assignee, reporter, actor), checks each with `user_can(..., 'ticket', 'view', asset)` and writes `notification` rows with domain `ticket`. The plan had the action do it; this way no action changes and no list of people sits in the outbox.
 - **Grouping:** the fan-out attaches each alert to the person's pending `ticket_email` row, or makes one. `/jobs/email` sends it on the existing 15-minute schedule. Those alerts get `emailed_on` at once, so the daily summary does not repeat them.
 - **Later:** telling every member of the group when a ticket has no assignee. Skipped for now because of the email limit below (owner, 1 Jan 2027).
 - **Volume:** the Resend free plan was 100 emails a day when chosen (data-model-goal9.md §6). Check the plan before pilots.
+
+As built in 12.9 (migration `12_9_ticket_alerts`, `services/api/src/email.ts`, tests in `12_9_ticket_alerts.test.sql` and `services/api/test/email.test.ts`):
+
+- **Who:** `private.ticket_alert_users(event)` is the one place. Leans L37 to L39 and L43 fill the gaps of the table. Nobody hears of their own action, and two roles in one person give one alert.
+- **The queue:** `private.ticket_email`, linked from `notification.ticket_email_id`. A row collects alerts until it is claimed, and is closed from then on, also after a failed send. So its text never changes under the same idempotency key, and an alert that comes during a send starts the next row.
+- **Claim:** `claim_ticket_email(daily cap)` gives one email at a time. `finish_ticket_email` has the 9.1 retries (15 min, 1 h, 4 h, 12 h, failed after 5). After a failure a person can get two emails in one run: the old one and the new one.
+- **Limits:** summaries first, then at most 60 ticket emails per UTC day (`TICKET_EMAILS_PER_DAY` in `email.ts`; raise it with the plan). When Resend answers 429, the run stops, no try is counted, and the next run goes on. Open rows keep collecting, so a day without email ends in one email per person and not in many. With more than about 40 people who get a daily summary, the free plan is too small: on such a day the summaries take the ticket emails' share. Both cases are logged (the service logs an error on a refusal, Postgres a warning at the cap).
+- **Daily summary:** `queue_email_digests` and `claim_emails` leave domain `ticket` out. `emailed_on` is set when the alert joins an email.
+- **The text:** at most 20 tickets and "And N more". No title in the subject, and control, line-break and text-direction characters are taken out. No reason, comment or cost is in the event, so none is in the alert.
+- **Speed:** 500 new tickets for one lead: 1.4 s in one fan-out run. 500 with no group and 14 managers (7,000 alerts): 7 s. It runs in the background, every minute.
 
 ## 8. Vendor email (12.11)
 
