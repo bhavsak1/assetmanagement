@@ -413,7 +413,15 @@
       "editRule": "Edit rule {n}",
       "editDefault": "Edit the default",
       "defaultHint": "The default is always last. With no default group, tickets that fit no rule wait in Unassigned.",
-      "plannedHint": "Planned tickets do not open by themselves yet. You can already set the rules for them here.",
+      "plannedHint": "The days before due are for planned tickets only. A ticket never opens by itself earlier than half the time between two services: for a weekly service, 3 days before.",
+      "auto": {
+        "title": "Automatic tickets",
+        "label": "Open a ticket when a service is close to its due date",
+        "off": "Off now. Once on, each service gets one ticket, the number of days before its due date that the rule says. Services already overdue are left out; open those by hand on Maintenance.",
+        "on": "On since {date}. Each service gets one ticket, the number of days before its due date that the rule says. Services due before {date} are left out; open those by hand on Maintenance.",
+        "noPermission": "You do not have permission to change this.",
+        "failed": "Could not change this. Refresh and try again."
+      },
       "type": "Ticket type",
       "any": "Any",
       "category": "Category",
@@ -1201,6 +1209,7 @@
       "breakdown": "{who} reported a breakdown",
       "request": "{who} made a request",
       "planned": "Opened for a planned service",
+      "plannedBy": "{who} opened it for a planned service",
       "byRule": "A ticket rule gave it to {to}",
       "byDefault": "No ticket rule fitted, so it went to {to}, the default group",
       "took": "{who} took the ticket",
@@ -1217,6 +1226,11 @@
       "done": "{who} finished the ticket",
       "undone": "{who} undid the work, and the ticket is open again",
       "cancelledForReopened": "Cancelled, because {no} for the same service is open again",
+      "cancelledPaused": "Cancelled, because the service is paused or the asset is not in use",
+      "cancelledRemoved": "Cancelled, because the service was removed",
+      "reopenedAuto": "Opened again for a planned service",
+      "dueMoved": "The due date of the service changed",
+      "dueDate": "Due date",
       "commented": "{who}",
       "change": "{field}: {from} → {to}"
     },
@@ -1302,7 +1316,18 @@
       "doneBy": "Done by",
       "cost": "Cost",
       "files": "Files",
+      "ticket": "Ticket",
       "actions": "Actions"
+    },
+    "ticket": {
+      "open": "Open ticket",
+      "openFor": "Open ticket: {asset}, {service}",
+      "opened": "{no} is open for {service}.",
+      "already": "{no} was already open for {service}.",
+      "closed": "{no} for this due date is closed. If it was cancelled, the lead of its group can reopen it.",
+      "changed": "This service has changed. The list shows it as it is now.",
+      "noPermission": "You do not have permission to open a ticket for this service.",
+      "failed": "Could not open a ticket. Try again."
     },
     "showing": "Showing {from}–{to}",
     "errors": {

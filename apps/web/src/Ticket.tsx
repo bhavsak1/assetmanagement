@@ -84,10 +84,18 @@ export function ticketError(e: { code?: string }): { text: string; stale: boolea
   return { text: d.errors.failed, stale: false }
 }
 
-export function stepText(s: Step, type: string): { title: string; lines: string[] } {
+export function stepText(s: Step, type: string, tenant?: Parameters<typeof showDate>[1]): { title: string; lines: string[] } {
   const l = d.timeline
   const data = (s.data ?? {}) as Record<string, string | null>
-  const key = s.kind === 'opened' ? type : s.kind === 'assigned' && data.to === s.actor_user_id ? 'took' : s.kind
+  const key =
+    s.kind === 'opened' ? (type === 'planned' && s.actor_user_id ? 'plannedBy' : type)
+    : s.kind === 'assigned' && data.to === s.actor_user_id ? 'took'
+    // 12.8: what the job did, and why.
+    : data.reason === 'paused' ? 'cancelledPaused'
+    : data.reason === 'removed' ? 'cancelledRemoved'
+    : data.to_due ? 'dueMoved'
+    : s.kind === 'reopened' && !s.actor_user_id ? 'reopenedAuto'
+    : s.kind
   // The system cancels the next ticket of a service when an undo reopens the one before it.
   const title = (data.reopened_no ? l.cancelledForReopened.replace('{no}', ticketNo(Number(data.reopened_no))) : ((l as Record<string, string>)[key] ?? key))
     .replace('{who}', personName(s.actor_user_id, s.actor_name))
@@ -99,7 +107,8 @@ export function stepText(s: Step, type: string): { title: string; lines: string[
   const route = s.kind === 'opened' && s.to_name ? [(data.rule_id ? l.byRule : l.byDefault).replace('{to}', s.to_name)] : []
   return {
     title,
-    lines: [...route, ...(s.note ? [s.note] : []), ...change(d.dialog.edit.name, data.from_title, data.to_title), ...change(t.tickets.priority, prio(data.from_priority), prio(data.to_priority))],
+    lines: [...route, ...(s.note ? [s.note] : []), ...change(d.dialog.edit.name, data.from_title, data.to_title), ...change(t.tickets.priority, prio(data.from_priority), prio(data.to_priority)),
+      ...(data.from_due && data.to_due ? change(l.dueDate, showDate(data.from_due, tenant), showDate(data.to_due, tenant)) : [])],
   }
 }
 
@@ -303,7 +312,7 @@ export function TicketPage({ can }: { can: (domain: string, operation: string) =
             )}
             <ol>
               {loaded.steps.map((s) => {
-                const { title, lines: text } = stepText(s, ticket.ticket_type)
+                const { title, lines: text } = stepText(s, ticket.ticket_type, tenant)
                 return (
                   <li key={s.id}>
                     <b>{title}</b>{' '}

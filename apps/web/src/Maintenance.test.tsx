@@ -16,7 +16,7 @@ const db = vi.hoisted(() => ({
 vi.mock('./supabase', () => {
   const chain = (table: string) => {
     const q: Record<string, unknown> = {}
-    for (const m of ['select', 'eq', 'is', 'order']) q[m] = () => q
+    for (const m of ['select', 'eq', 'is', 'in', 'order']) q[m] = () => q
     q.then = (resolve: (v: unknown) => void) => resolve(db.results[table] ?? { data: [], error: null })
     return q
   }
@@ -209,4 +209,60 @@ test('?location_id= from a Locations tile filters the list and counts; a bad id 
   root = createRoot(container)
   await render(all, '/maintenance?location_id=x')
   expect(lastRpc('list_obligations')).toEqual({ p_bucket: 'overdue', p_limit: 51 })
+})
+
+// 12.8: the ticket of each service.
+const ticketPerms = [...all, 'ticket.view', 'ticket.create']
+const openButton = () => container.querySelector<HTMLButtonElement>(`button[aria-label="${m.ticket.openFor.replace('{asset}', 'Lathe 2').replace('{service}', 'Service 2')}"]`)
+const withTickets = () => {
+  db.results['list_obligations:overdue'] = { data: [open(1), open(2)], error: null }
+  db.results.ticket = { data: [{ id: 't9', ticket_no: 126, status: 'assigned', obligation_id: 'o1' }], error: null }
+}
+
+test('a service with an open ticket links to it; one without has Open ticket', async () => {
+  withTickets()
+  await render(ticketPerms)
+  const link = container.querySelector('a[href="/tickets/t9"]')!
+  expect(link.textContent).toBe('T-126 Assigned')
+  expect(container.querySelectorAll('button[aria-label^="Open ticket"]')).toHaveLength(1)
+  db.results.open_planned_ticket = { data: [{ ticket_id: 't10', ticket_no: 128, status: 'new', already_open: false }], error: null }
+  await act(async () => openButton()!.click())
+  expect(lastRpc('open_planned_ticket')).toEqual({ p_obligation_id: 'o2', p_expected_due: day(-3) })
+  expect(container.querySelector('a[href="/tickets/t10"]')!.textContent).toBe('T-128 New')
+  expect(document.activeElement?.getAttribute('href')).toBe('/tickets/t10')
+  expect(openButton()).toBeNull()
+  expect(container.querySelector('.save-ok')!.textContent).toBe('T-128 is open for Service 2.')
+})
+
+test('Open ticket: somebody was first, a closed ticket, and a service that changed', async () => {
+  withTickets()
+  await render(ticketPerms)
+  db.results.open_planned_ticket = { data: null, error: { code: '23505', details: '117' } }
+  await act(async () => openButton()!.click())
+  expect(container.querySelector('[role=alert]')!.textContent).toBe(m.ticket.closed.replace('{no}', 'T-117'))
+  const before = db.rpc.filter((r) => r.fn === 'list_obligations').length
+  db.results.open_planned_ticket = { data: null, error: { code: '22023' } }
+  await act(async () => openButton()!.click())
+  expect(container.querySelector('[role=alert]')!.textContent).toBe(m.ticket.changed)
+  expect(db.rpc.filter((r) => r.fn === 'list_obligations').length).toBe(before + 1)
+  db.results.open_planned_ticket = { data: [{ ticket_id: 't10', ticket_no: 128, status: 'new', already_open: true }], error: null }
+  await act(async () => openButton()!.click())
+  expect(container.querySelector('.save-ok')!.textContent).toBe('T-128 was already open for Service 2.')
+})
+
+test('the ticket column follows the rights, and says nothing when tickets cannot be read', async () => {
+  withTickets()
+  await render(all)
+  expect(heads()).not.toContain(m.col.ticket)
+  act(() => root.unmount())
+  root = createRoot(container)
+  await render([...all, 'ticket.view'])
+  expect(heads()).toContain(m.col.ticket)
+  expect(container.querySelector('a[href="/tickets/t9"]')).not.toBeNull()
+  expect(openButton()).toBeNull()
+  act(() => root.unmount())
+  root = createRoot(container)
+  db.results.ticket = { data: null, error: { code: 'x' } }
+  await render(ticketPerms)
+  expect(openButton()).toBeNull()
 })

@@ -1,6 +1,6 @@
 # Goal 12 design: tickets (stories 12.0 to 12.14)
 
-**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.7 (status in `stories-tracker.md`). This is the first Phase 2 goal.
+**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.8 (status in `stories-tracker.md`). This is the first Phase 2 goal.
 
 **Goal:** a ServiceNow-like ticket system tied to assets. A service close to its due date opens one ticket in the right group. The lead gives it to an engineer, the engineer finishes it on a phone, and the service history and next due date update once. Breakdowns and requests follow the same path.
 
@@ -75,6 +75,13 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L29 | 12.7 | Where a new rule goes | Last, just above the default. An admin moves it up. An edit keeps its place |
 | L30 | 12.7 | An asset with no location or no criticality | It never fits a rule that names one. It goes to a later rule or the default |
 | L31 | 12.7 | What the service count includes | Services that are not paused, and only those the person may see. No count for someone without the right to see services or assets |
+| L32 | 12.8 | Where the switch for automatic tickets sits | At the top of the Ticket rules tab, saved at once. The screens draw it on the SLA tab, which comes in 12.10 |
+| L33 | 12.8 | Who may press "Open ticket" | Anyone who may raise tickets and see tickets and services: Tenant Admin, Plant Manager, Planner, Technician. If a person cancelled the ticket for this due date, only someone who may reopen it can open it again |
+| L34 | 12.8 | The ticket for this due date is already done | No second one, by the job or by hand |
+| L35 | 12.8 | A paused service is active again | Its ticket goes back to New in the group it had, with nobody on it. With the switch off it comes back only by hand |
+| L36 | 12.8 | Where the ticket shows | A Ticket column after Status on Maintenance (the screens draw it last, where it would be off a laptop screen). Not on the asset page |
+
+L2 and L32 to L36: **confirmed by the owner, 2 Jan 2027**.
 
 L6 to L31: **confirmed by the owner, 1 Jan 2027**.
 
@@ -185,7 +192,7 @@ As built in 12.3:
 | Table | Columns |
 |---|---|
 | `ticket_rule` | `sort_order`, `is_active`, conditions `ticket_type`, `category_id`, `location_id`, `criticality`, `obligation_type` (null means any), result `assignment_group_id`, `lead_days` (0 to 365, planned only, null means the default) |
-| `ticket_setting` | One row per tenant: `default_group_id`, `default_lead_days` (7). No row means the defaults. Not there yet: `auto_create_from date` (added in 12.8, null means off) and six SLA hour columns (added in 12.10, T1) |
+| `ticket_setting` | One row per tenant: `default_group_id`, `default_lead_days` (7). No row means the defaults. `auto_create_from date` (12.8): the day the switch was turned on, null means off. Not there yet: six SLA hour columns (added in 12.10, T1) |
 
 - `private.match_ticket_rule(tenant, type, asset, obligation_type)` returns the first active match in `sort_order`, else the default. Category and location match their children too.
 - The default is the bottom row of the screen. It is a setting, so it cannot be deleted or reordered.
@@ -230,6 +237,17 @@ As built in 12.7 (migrations `12_7_ticket_rule` and `12_7_raise_by_rule`, tests 
 4. **Late to fix (12.10):** `fix_missed_at` is set once, one alert.
 
 "Open ticket" on Maintenance opens a planned ticket by hand at any time, for overdue services too. The open-ticket unique index settles a race with the job.
+
+As built in 12.8 (migration `12_8_auto_tickets`, tests in `12_8_auto_tickets.test.sql`):
+
+- **One insert path:** `private.put_planned_ticket` makes or reopens the ticket for the job and for `open_planned_ticket`. It writes `to` and `rule_id` in the `opened` event, as `raise_ticket` does.
+- **The switch:** `set_auto_tickets(on)`. Turning it on again while it is on keeps the day. Off and on again starts from today, so services that fell overdue in between get no ticket.
+- **Dates:** "today" is the tenant's own date. The lead is the smaller of the rule's days and half the interval in whole days (L2): weekly 3, daily 0.
+- **Locks:** the service first, then its ticket, as in 12.6. The job skips a row that someone holds and takes it in the next run. It opens a ticket only if the due date is still the one it listed, so a completion saved meanwhile does not open the next period's ticket early.
+- **Limits:** 500 changes per tenant and step, 4 seconds per run. A run is one transaction and holds the tenant's ticket counter, so it stays under the 8 second limit of a web request. One bad row or tenant is logged as a warning and the rest go on.
+- **Rules:** the match runs once per kind of asset (category, location, criticality), not once per service. A new rule condition on assets must be added to `private.open_due_tickets` too.
+- **System actions:** a system cancel has no `cancelled_by_user_id` and says why in the event (`reason`: `paused` or `removed`). A date that follows the service is an `edited` event with `from_due` and `to_due`.
+- **Alerts:** none yet. The fan-out marks ticket events as read and alerts nobody, so the switch stays off on staging until 12.9.
 
 BL-1 (background jobs monitor) must cover this job too.
 
