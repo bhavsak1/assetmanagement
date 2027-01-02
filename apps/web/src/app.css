@@ -2022,3 +2022,51 @@ td.actions::after {
     height: var(--touch-target);
   }
 }
+
+/* 12.8: the rule under the service name, so the Ticket column fits beside the action column on a laptop. */
+.rule-line {
+  display: block;
+}
+
+@media (max-width: 767px) {
+  .obligations td .btn {
+    min-height: var(--touch-target);
+  }
+}
+
+/* 12.8: the on/off switch. Screens: TicketSla. */
+.switch {
+  display: flex;
+  gap: var(--space-5);
+  align-items: flex-start;
+  margin-top: var(--space-4);
+}
+
+.switch input {
+  appearance: none;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  border-radius: 11px;
+  background: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.switch input::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 3px;
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+
+.switch input:checked {
+  background: var(--color-primary);
+}
+
+.switch input:checked::before {
+  margin-left: 19px;
+}

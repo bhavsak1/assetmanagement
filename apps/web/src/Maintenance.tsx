@@ -9,8 +9,9 @@ import { t } from './i18n'
 import { obligationTypes, ruleText, stateTone } from './Obligations'
 import { CompletionForm, WorkName } from './Service'
 import { supabase } from './supabase'
+import { ticketNo, TicketStatus } from './Tickets'
 import { placeName, placeTitle } from './tree'
-import type { Database } from './types/database'
+import type { Database, Tables } from './types/database'
 
 // Story 5.3: the Maintenance screen (data-model-goal5.md §13). Lists come from list_obligations and
 // list_completions; tab and tile counts from maintenance_counts. The filter panel is the 4.4 Assets one.
@@ -20,6 +21,7 @@ type Open = Fn['list_obligations']['Returns'][number]
 type Done = Fn['list_completions']['Returns'][number]
 type Counts = Fn['maintenance_counts']['Returns'][number]
 type Line = Fn['asset_coverage']['Returns'][number]
+type OpenTicket = Pick<Tables<'ticket'>, 'id' | 'ticket_no' | 'status' | 'obligation_id'>
 type Option = { id: string; parent_id: string | null; name: string }
 export type Bucket = 'overdue' | 'due_soon' | 'scheduled' | 'completed'
 export type Filters = { q: string; category_id: string; location_id: string; type: string; vendor_id: string; coverage: string }
@@ -104,7 +106,7 @@ export function MaintenancePage({ tenantId, can }: { tenantId: string; can: Can 
   const [pages, setPages] = useState<Cursor[]>([])
   const [after, setAfter] = useState<Cursor>()
   const [reload, setReload] = useState(0)
-  const [loaded, setLoaded] = useState<{ key: string; rows: (Open | Done)[]; lines: Line[]; error: boolean }>()
+  const [loaded, setLoaded] = useState<{ key: string; rows: (Open | Done)[]; lines: Line[]; tickets?: OpenTicket[]; error: boolean }>()
   const [counts, setCounts] = useState<{ key: string; c?: Counts; out?: number }>()
   const [categories, setCategories] = useState<Option[]>([])
   const [locations, setLocations] = useState<Option[]>([])
@@ -112,6 +114,12 @@ export function MaintenancePage({ tenantId, can }: { tenantId: string; can: Can 
   const [completing, setCompleting] = useState<Open>()
   const [files, setFiles] = useState<string>()
   const canCoverage = can('coverage_contract', 'view')
+  const canTickets = can('ticket', 'view')
+  const canOpen = canTickets && can('ticket', 'create')
+  const [opening, setOpening] = useState<string>() // the service whose ticket is being opened
+  const [said, setSaid] = useState<{ text: string; bad?: boolean }>()
+  const ticketCells = useRef<HTMLDivElement>(null)
+  const focusTicket = useRef<string>(undefined)
 
   useEffect(() => {
     let live = true
@@ -147,15 +155,35 @@ export function MaintenancePage({ tenantId, can }: { tenantId: string; can: Can 
       const rows: (Open | Done)[] = data ?? []
       // Coverage column: one asset_coverage() call with the page's asset ids (data-model-goal4 §21).
       const ids = [...new Set(rows.slice(0, PAGE).map((r) => r.asset_id))]
-      const lines = canCoverage && ids.length ? ((await supabase.rpc('asset_coverage', { p_asset_ids: ids })).data ?? []) : []
-      if (live) setLoaded({ key, rows, lines, error: !!error })
+      // 12.8: the open ticket of each service on the page, the same way. RLS gives only the tickets this person may see.
+      const services = tab === 'completed' ? [] : rows.slice(0, PAGE).map((r) => r.id)
+      const [lines, tickets] = await Promise.all([
+        canCoverage && ids.length ? supabase.rpc('asset_coverage', { p_asset_ids: ids }).then((x) => x.data ?? []) : [],
+        canTickets && services.length
+          ? supabase
+              .from('ticket')
+              .select('id, ticket_no, status, obligation_id')
+              .in('obligation_id', services)
+              .in('status', ['new', 'assigned', 'in_progress', 'on_hold'])
+              .is('deleted_at', null)
+              .then((x) => x.data ?? undefined)
+          : [],
+      ])
+      if (live) setLoaded({ key, rows, lines, tickets, error: !!error })
     })
     return () => {
       live = false
     }
     // key holds every argument.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, canCoverage])
+  }, [key, canCoverage, canTickets])
+
+  // The button is gone once the ticket is open, so the focus goes to the ticket that took its place.
+  useEffect(() => {
+    if (!focusTicket.current) return
+    ticketCells.current?.querySelector<HTMLAnchorElement>(`[data-ticket="${focusTicket.current}"]`)?.focus()
+    focusTicket.current = undefined
+  }, [loaded])
 
   const countKey = JSON.stringify([filterArgs(filters), reload, canCoverage])
   useEffect(() => {
@@ -172,6 +200,28 @@ export function MaintenancePage({ tenantId, can }: { tenantId: string; can: Can 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [countKey])
 
+  async function openTicket(row: Open) {
+    setOpening(row.id)
+    setSaid(undefined)
+    const { data, error } = await supabase.rpc('open_planned_ticket', { p_obligation_id: row.id, p_expected_due: row.next_due_date })
+    setOpening(undefined)
+    const made = data?.[0]
+    if (error || !made) {
+      const code = error?.code ?? ''
+      const text =
+        code === '23505' ? m.ticket.closed.replace('{no}', ticketNo(Number(error?.details)))
+        : code === '42501' ? m.ticket.noPermission
+        : code === '22023' || code === 'P0002' ? m.ticket.changed
+        : m.ticket.failed
+      setSaid({ text, bad: true })
+      if (code === '22023' || code === 'P0002') setReload((n) => n + 1)
+      return
+    }
+    setSaid({ text: (made.already_open ? m.ticket.already : m.ticket.opened).replace('{no}', ticketNo(made.ticket_no)).replace('{service}', row.name) })
+    focusTicket.current = made.ticket_id
+    setLoaded((l) => l && { ...l, tickets: [...(l.tickets ?? []), { id: made.ticket_id, ticket_no: made.ticket_no, status: made.status, obligation_id: row.id }] })
+  }
+
   function apply(f: Filters) {
     setFilters(f)
     setPages([])
@@ -183,6 +233,7 @@ export function MaintenancePage({ tenantId, can }: { tenantId: string; can: Can 
     setPages([])
     setAfter(undefined)
     setFiles(undefined)
+    setSaid(undefined)
   }
   function setPanel(o: boolean) {
     setOpen(o)
@@ -197,6 +248,7 @@ export function MaintenancePage({ tenantId, can }: { tenantId: string; can: Can 
   if (!tab) return <h1>{t.pages.maintenance}</h1>
   const rows = loaded?.key === key ? loaded.rows : undefined
   const lines = loaded?.key === key ? loaded.lines : []
+  const tickets = loaded?.key === key ? loaded.tickets : undefined
   const shown = rows?.slice(0, PAGE) ?? []
   const next = rows && nextCursor(rows)
   const c = counts?.key === countKey ? counts : undefined
@@ -236,6 +288,23 @@ export function MaintenancePage({ tenantId, can }: { tenantId: string; can: Can 
       {seeValue && <td>{showMoney(r.purchase_value, r.purchase_currency, tenant)}</td>}
     </>
   )
+
+  const ticketCell = (r: Open) => {
+    const tk = tickets?.find((x) => x.obligation_id === r.id)
+    if (tk)
+      return (
+        <Link className="row-link" to={`/tickets/${tk.id}`} data-ticket={tk.id}>
+          {ticketNo(tk.ticket_no)} <TicketStatus status={tk.status} />
+        </Link>
+      )
+    // tickets is undefined when they could not be read: then nobody knows that there is none.
+    if (!canOpen || !tickets) return '—'
+    return (
+      <button className="btn" type="button" aria-label={m.ticket.openFor.replace('{asset}', r.asset_name ?? '').replace('{service}', r.name)} disabled={opening === r.id} onClick={() => void openTicket(r)}>
+        {m.ticket.open}
+      </button>
+    )
+  }
 
   return (
     <>
@@ -365,7 +434,12 @@ export function MaintenancePage({ tenantId, can }: { tenantId: string; can: Can 
           }}
         />
       )}
-      <div className="card table-wrap list obligations">
+      {said && (
+        <p className={said.bad ? 'login-error' : 'save-ok'} role={said.bad ? 'alert' : 'status'}>
+          {said.text}
+        </p>
+      )}
+      <div className="card table-wrap list obligations" ref={ticketCells}>
         {rows === undefined ? (
           <p className="muted" role="status">
             {m.loading}
@@ -427,6 +501,7 @@ export function MaintenancePage({ tenantId, can }: { tenantId: string; can: Can 
                 <th>{m.col.obligation}</th>
                 <th>{m.col.due}</th>
                 <th>{m.col.status}</th>
+                {canTickets && <th>{m.col.ticket}</th>}
                 <th>{m.col.location}</th>
                 {canCoverage && <th>{m.col.coverage}</th>}
                 <th>{m.col.age}</th>
@@ -439,10 +514,11 @@ export function MaintenancePage({ tenantId, can }: { tenantId: string; can: Can 
                 <tr key={r.id}>
                   {assetCell(r)}
                   <td>
-                    {r.name} <span className="muted">{ruleText(r)}</span>
+                    {r.name} <span className="muted rule-line">{ruleText(r)}</span>
                   </td>
                   <td>{showDate(r.next_due_date, tenant)}</td>
                   <td>{today && <span className={`tag status ${stateTone(r.due_state)}`}>{dueText(r.next_due_date, today)}</span>}</td>
+                  {canTickets && <td>{ticketCell(r)}</td>}
                   {assetCells(r)}
                   {canComplete && (
                     <td className="actions">

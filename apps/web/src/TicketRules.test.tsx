@@ -235,3 +235,34 @@ test('the default: no order, no delete, and it may have no group', async () => {
   await save()
   expect(calls('save_ticket_default')).toEqual([{ p_default_lead_days: 5, p_default_group_id: undefined }])
 })
+
+test('the switch: off, on, a refusal, and off again', async () => {
+  await render()
+  const box = () => container.querySelector<HTMLInputElement>('[role=switch]')!
+  const hint = () => container.querySelector('#auto-hint')!.textContent
+  const click = () => act(async () => box().click())
+  expect(box().checked).toBe(false)
+  expect(hint()).toBe(r.auto.off)
+  db.answers.set_auto_tickets = { data: '2027-01-02', error: null }
+  await click()
+  expect(calls('set_auto_tickets')).toEqual([{ p_on: true }])
+  expect(box().checked).toBe(true)
+  expect(hint()).toContain('Services due before 2027-01-02 are left out')
+  db.answers.set_auto_tickets = { data: null, error: { code: '42501' } }
+  await click()
+  expect(alertText()).toBe(r.auto.noPermission)
+  expect(box().checked).toBe(true)
+  db.answers.set_auto_tickets = { data: null, error: null }
+  await click()
+  expect(calls('set_auto_tickets').at(-1)).toEqual({ p_on: false })
+  expect(box().checked).toBe(false)
+  expect(hint()).toBe(r.auto.off)
+})
+
+test('the switch is already on: who may only look reads it, without the switch', async () => {
+  db.tables.ticket_setting = [{ default_group_id: null, default_lead_days: 7, auto_create_from: '2026-12-30' }]
+  await render(false)
+  expect(container.querySelector('[role=switch]')).toBeNull()
+  expect(container.querySelector('#auto-hint')!.textContent).toContain('On since 2026-12-30')
+  expect(container.textContent).toContain(r.plannedHint)
+})

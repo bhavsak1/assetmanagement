@@ -1483,14 +1483,14 @@ isOneToOne: false
                   ]
                 },"ticket_setting": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"default_group_id": string | null,"default_lead_days": number,"deleted_at": string | null,"id": string,"tenant_id": string,"updated_at": string,"updated_by": string | null
+                    "auto_create_from": string | null,"created_at": string,"created_by": string | null,"default_group_id": string | null,"default_lead_days": number,"deleted_at": string | null,"id": string,"tenant_id": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"default_group_id"?: string | null,"default_lead_days"?: number,"deleted_at"?: string | null,"id"?: string,"tenant_id": string,"updated_at"?: string,"updated_by"?: string | null
+                    "auto_create_from"?: string | null,"created_at"?: string,"created_by"?: string | null,"default_group_id"?: string | null,"default_lead_days"?: number,"deleted_at"?: string | null,"id"?: string,"tenant_id": string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"default_group_id"?: string | null,"default_lead_days"?: number,"deleted_at"?: string | null,"id"?: string,"tenant_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "auto_create_from"?: string | null,"created_at"?: string,"created_by"?: string | null,"default_group_id"?: string | null,"default_lead_days"?: number,"deleted_at"?: string | null,"id"?: string,"tenant_id"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -2134,6 +2134,11 @@ isOneToOne: false
 "move_ticket":
 { Args: { "p_assignment_group_id": string,"p_reason": string,"p_ticket_id": string }; Returns: undefined
                            },
+"open_planned_ticket":
+{ Args: { "p_expected_due"?: string,"p_obligation_id": string }; Returns: {
+              "already_open": boolean,"status": string,"ticket_id": string,"ticket_no": number
+            }[]
+                           },
 "preview_asset_tag":
 { Args: { "p_category_id"?: string,"p_location_id"?: string,"p_pattern": string }; Returns: string
                            },
@@ -2181,6 +2186,9 @@ isOneToOne: false
                            },
 "set_asset_tag_pattern":
 { Args: { "p_pattern": string }; Returns: undefined
+                           },
+"set_auto_tickets":
+{ Args: { "p_on": boolean }; Returns: string
                            },
 "set_email_digest":
 { Args: { "p_on": boolean }; Returns: boolean

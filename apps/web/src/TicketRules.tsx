@@ -2,6 +2,7 @@
 // when a ticket is raised; this screen only edits what it reads.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useDialog } from './Dialog'
+import { showDate, useFmt } from './format'
 import { t } from './i18n'
 import { supabase } from './supabase'
 import { buildTree } from './tree'
@@ -10,7 +11,7 @@ import type { Tables } from './types/database'
 type Rule = Pick<Tables<'ticket_rule'>, 'id' | 'is_active' | 'ticket_type' | 'category_id' | 'location_id' | 'criticality' | 'obligation_type' | 'assignment_group_id' | 'lead_days'>
 type Node = { id: string; parent_id: string | null; name: string; on: boolean }
 type Group = Pick<Tables<'assignment_group'>, 'id' | 'name' | 'is_active'>
-type Data = { rules: Rule[]; groupId: string | null; days: number; groups: Group[]; categories: Node[]; locations: Node[]; failed: boolean }
+type Data = { rules: Rule[]; groupId: string | null; days: number; autoFrom: string | null; groups: Group[]; categories: Node[]; locations: Node[]; failed: boolean }
 
 const r = t.settings.rules
 const types = ['breakdown', 'planned', 'request'] as const
@@ -24,7 +25,7 @@ async function load(): Promise<Data> {
       .select('id, is_active, ticket_type, category_id, location_id, criticality, obligation_type, assignment_group_id, lead_days')
       .is('deleted_at', null)
       .order('sort_order'),
-    supabase.from('ticket_setting').select('default_group_id, default_lead_days'),
+    supabase.from('ticket_setting').select('default_group_id, default_lead_days, auto_create_from'),
     supabase.from('assignment_group').select('id, name, is_active').is('deleted_at', null).order('name'),
     supabase.from('asset_category').select('id, parent_id, name, is_active').is('deleted_at', null),
     supabase.from('location').select('id, parent_id, name, active').is('deleted_at', null),
@@ -33,6 +34,7 @@ async function load(): Promise<Data> {
     rules: rules.data ?? [],
     groupId: setting.data?.[0]?.default_group_id ?? null,
     days: setting.data?.[0]?.default_lead_days ?? DEFAULT_DAYS,
+    autoFrom: setting.data?.[0]?.auto_create_from ?? null,
     groups: groups.data ?? [],
     categories: (categories.data ?? []).map((c) => ({ ...c, on: c.is_active })),
     locations: (locations.data ?? []).map((l) => ({ ...l, on: l.active })),
@@ -160,6 +162,7 @@ export function TicketRulesTab({ canManage }: { canManage: boolean }) {
   return (
     <div className="split">
       <div className="stack">
+        <AutoTickets from={d.autoFrom} canManage={canManage} />
         <div className="page-head">
           <span className="muted">{r.intro}</span>
           <div className="spacer" />
@@ -259,6 +262,44 @@ export function TicketRulesTab({ canManage }: { canManage: boolean }) {
       )}
       {dialog}
     </div>
+  )
+}
+
+// 12.8: the switch for automatic tickets. It is saved at once. from: the day it was switched on, null when it is off.
+function AutoTickets({ from: loaded, canManage }: { from: string | null; canManage: boolean }) {
+  const fmt = useFmt()
+  const [from, setFrom] = useState(loaded)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+
+  async function turn(on: boolean) {
+    if (busy) return
+    setBusy(true)
+    setError(undefined)
+    const { data, error } = await supabase.rpc('set_auto_tickets', { p_on: on })
+    if (error) setError(error.code === '42501' ? r.auto.noPermission : r.auto.failed)
+    else setFrom(data)
+    setBusy(false)
+  }
+
+  return (
+    <section className="card">
+      <h2>{r.auto.title}</h2>
+      {canManage && (
+        <label className="switch">
+          <input type="checkbox" role="switch" aria-describedby="auto-hint" checked={!!from} onChange={(e) => void turn(e.target.checked)} />
+          <span>{r.auto.label}</span>
+        </label>
+      )}
+      <p className="muted hint" id="auto-hint">
+        {from ? r.auto.on.replaceAll('{date}', showDate(from, fmt)) : r.auto.off}
+      </p>
+      {error && (
+        <p className="login-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
   )
 }
 

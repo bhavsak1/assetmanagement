@@ -292,6 +292,13 @@ test('timeline sentences', () => {
   expect(say({ kind: 'done', note: 'Seal replaced' })).toBe('Ravi finished the ticket | Seal replaced')
   expect(say({ kind: 'undone' })).toBe('Ravi undid the work, and the ticket is open again')
   expect(say({ kind: 'cancelled', actor_user_id: null, actor_name: null, data: { reopened_no: 126 as unknown as string } })).toBe('Cancelled, because T-126 for the same service is open again')
+  // 12.8: opened by hand, and what the job does.
+  const job = { actor_user_id: null, actor_name: null }
+  expect(say({ kind: 'opened' }, 'planned')).toBe('Ravi opened it for a planned service')
+  expect(say({ kind: 'cancelled', ...job, data: { reason: 'paused' } })).toBe('Cancelled, because the service is paused or the asset is not in use')
+  expect(say({ kind: 'cancelled', ...job, data: { reason: 'removed' } })).toBe('Cancelled, because the service was removed')
+  expect(say({ kind: 'reopened', ...job })).toBe('Opened again for a planned service')
+  expect(say({ kind: 'edited', ...job, data: { from_due: '2027-01-07', to_due: '2027-02-11' } })).toBe('The due date of the service changed | Due date: 2027-01-07 → 2027-02-11')
   expect(say({ kind: 'edited', data: { from_priority: 'high', to_priority: 'low' } })).toBe('Ravi changed the ticket | Priority: High → Low')
 })
 
