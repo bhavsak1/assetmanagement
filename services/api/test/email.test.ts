@@ -70,6 +70,13 @@ To stop these emails, turn off "Email me alerts and tickets" on that page.
 `);
 });
 
+test('ticket email: the words for the 12.10 events', () => {
+  const m = renderTickets({ ...claimed, lines: [ticket('ticket.fix_missed', 1), ticket('ticket.respond_missed', 2), ticket('ticket.unassigned', 3)] }, '');
+  assert.deepEqual(m.text.split('\n').filter((l) => l.startsWith('- ')), [
+    '- Late to fix: T-1 Oil leak, Press (P-7)', '- Nobody has it in time: T-2 Oil leak, Press (P-7)',
+    '- Needs a new person, the last one left: T-3 Oil leak, Press (P-7)']);
+});
+
 test('ticket email: 500 tickets are 20 lines and a count', () => {
   const m = renderTickets({ ...claimed, lines: Array.from({ length: 500 }, (_, i) => ticket('ticket.opened', i + 1)) }, 'https://app.example');
   assert.equal(m.subject, 'Assetly: 500 ticket alerts for Acme');

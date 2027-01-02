@@ -1939,6 +1939,17 @@ td.actions::after {
   .cards .c-who::before {
     content: ' · ';
   }
+
+  /* 12.10: under the status. */
+  .cards .c-due {
+    position: absolute;
+    top: 36px;
+    right: 8px;
+  }
+
+  .ticket-summary > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 /* 12.7: ticket rules. The list with the form beside it, or the list as cards with the form below on a phone. */
@@ -2076,4 +2087,46 @@ td.actions::after {
 
 .switch input:checked::before {
   margin-left: 19px;
+}
+
+/* 12.10: the SLA tab, and late targets in the list and on the ticket page. */
+.late {
+  color: var(--tag-error-text);
+  font-weight: var(--weight-medium);
+}
+
+.sla {
+  margin-top: var(--space-4);
+}
+
+.sla > .hint {
+  margin: 0;
+}
+
+.three {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  column-gap: var(--space-6);
+}
+
+.hours {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.field .hours input {
+  width: 96px;
+}
+
+@media (max-width: 767px) {
+  .three {
+    display: block;
+  }
+
+  .three .field {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
 }

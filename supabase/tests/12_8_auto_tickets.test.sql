@@ -283,7 +283,8 @@ select is(pg_temp.tk('T128 cycle'), 'done 2, new 10', 'the next due date opens a
 select pg_temp.act(2);
 select lives_ok($$select public.undo_completion((select id from public.service_record where obligation_id = pg_temp.ob('T128 cycle') and deleted_at is null))$$, 'undo');
 select is(pg_temp.tk('T128 cycle'), 'assigned 2, cancelled 10', 'undo opens the first and cancels the next');
-select is(pg_temp.job(5), 0, 'the job does not fight with it');
+select pg_temp.job(5);  -- 12.10: five days ahead it also marks tickets late, so the count says nothing here
+select is(pg_temp.tk('T128 cycle'), 'assigned 2, cancelled 10', 'the job does not fight with it');
 select is(pg_temp.tk('T128 cycle'), 'assigned 2, cancelled 10', 'still one open ticket');
 select pg_temp.act(2);
 select public.start_ticket((select id from public.ticket where obligation_id = pg_temp.ob('T128 cycle') and status = 'assigned'));

@@ -114,7 +114,8 @@ begin
   perform pg_temp.act(p_who);
   select string_agg((l.ticket_no - 912400)::text, ' ' order by l.ord) into v
   from public.list_tickets(p_view, p_term, p_type, p_priority, p_status, p_group, p_limit => 100)
-       with ordinality l (id, ticket_no, ticket_type, title, priority, status, asset_id, asset_name, tag, group_name, assignee_user_id, assignee_name, ord);
+       with ordinality l (id, ticket_no, ticket_type, title, priority, status, asset_id, asset_name, tag, group_name, assignee_user_id, assignee_name,
+                          respond_by, fix_by, held_at, ord);
   reset role;
   return v;
 end;

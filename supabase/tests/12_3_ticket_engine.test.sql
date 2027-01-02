@@ -391,10 +391,12 @@ select lives_ok($$select public.move_ticket(pg_temp.one(), '00000000-0000-0000-0
 select pg_temp.assign_to('backup');
 select pg_temp.act('backup');
 select lives_ok($$select public.refuse_ticket(pg_temp.one(), 'x')$$, 'the backup, assigned by hand, refuses');
-select is(pg_temp.state(), 'new, nobody', 'it does not go to the backup who refused');
+-- 12.10: a backup who refuses counts as used, so the timer does not hand it back to them either.
+select is(pg_temp.state(), 'new, nobody, backup used', 'it does not go to the backup who refused');
 select pg_temp.act('manager');
 select pg_temp.assign_to('member');
 reset role;
+update public.ticket set backup_at = null where id = pg_temp.one();  -- so only the scope can stop it
 update public.user_group_assignment set scope_profile_id = '00000000-0000-0000-0000-0000000123f2' where user_id = '00000000-0000-0000-0000-000000012303';
 select pg_temp.act('member');
 select lives_ok($$select public.refuse_ticket(pg_temp.one(), 'x')$$, 'a member refuses while the backup cannot work on this asset');

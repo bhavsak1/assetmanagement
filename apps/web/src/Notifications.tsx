@@ -21,7 +21,7 @@ export const GROUPS = {
   overdue: ['obligation.overdue'],
   due_soon: ['obligation.due_soon'],
   coverage: ['coverage.expiring', 'coverage.expired'],
-  tickets: ['ticket.opened', 'ticket.reopened', 'ticket.moved', 'ticket.assigned', 'ticket.refused', 'ticket.backup', 'ticket.undone', 'ticket.done', 'ticket.cancelled'],
+  tickets: ['ticket.opened', 'ticket.reopened', 'ticket.moved', 'ticket.assigned', 'ticket.refused', 'ticket.backup', 'ticket.undone', 'ticket.respond_missed', 'ticket.fix_missed', 'ticket.unassigned', 'ticket.done', 'ticket.cancelled'],
 } as const
 type Tab = 'all' | keyof typeof GROUPS
 const TABS: Tab[] = ['all', 'tickets', 'overdue', 'due_soon', 'coverage']

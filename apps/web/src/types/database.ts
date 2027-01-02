@@ -1315,14 +1315,14 @@ isOneToOne: false
                   ]
                 },"ticket": {
                   Row: {
-                    "asset_id": string,"assignee_user_id": string | null,"assignment_group_id": string | null,"backup_at": string | null,"cancelled_by_user_id": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"details": string | null,"finished_at": string | null,"held_at": string | null,"id": string,"obligation_due_date": string | null,"obligation_id": string | null,"priority": string,"reported_by_user_id": string | null,"started_at": string | null,"status": string,"tenant_id": string,"ticket_no": number,"ticket_type": string,"title": string,"updated_at": string,"updated_by": string | null
+                    "asset_id": string,"assignee_user_id": string | null,"assignment_group_id": string | null,"backup_at": string | null,"cancelled_by_user_id": string | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"details": string | null,"finished_at": string | null,"fix_by": string | null,"fix_hours": number | null,"fix_missed_at": string | null,"held_at": string | null,"id": string,"obligation_due_date": string | null,"obligation_id": string | null,"priority": string,"reported_by_user_id": string | null,"respond_by": string | null,"respond_missed_at": string | null,"responded_at": string | null,"started_at": string | null,"status": string,"tenant_id": string,"ticket_no": number,"ticket_type": string,"title": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "asset_id": string,"assignee_user_id"?: string | null,"assignment_group_id"?: string | null,"backup_at"?: string | null,"cancelled_by_user_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"details"?: string | null,"finished_at"?: string | null,"held_at"?: string | null,"id"?: string,"obligation_due_date"?: string | null,"obligation_id"?: string | null,"priority": string,"reported_by_user_id"?: string | null,"started_at"?: string | null,"status"?: string,"tenant_id": string,"ticket_no": number,"ticket_type": string,"title": string,"updated_at"?: string,"updated_by"?: string | null
+                    "asset_id": string,"assignee_user_id"?: string | null,"assignment_group_id"?: string | null,"backup_at"?: string | null,"cancelled_by_user_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"details"?: string | null,"finished_at"?: string | null,"fix_by"?: string | null,"fix_hours"?: number | null,"fix_missed_at"?: string | null,"held_at"?: string | null,"id"?: string,"obligation_due_date"?: string | null,"obligation_id"?: string | null,"priority": string,"reported_by_user_id"?: string | null,"respond_by"?: string | null,"respond_missed_at"?: string | null,"responded_at"?: string | null,"started_at"?: string | null,"status"?: string,"tenant_id": string,"ticket_no": number,"ticket_type": string,"title": string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "asset_id"?: string,"assignee_user_id"?: string | null,"assignment_group_id"?: string | null,"backup_at"?: string | null,"cancelled_by_user_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"details"?: string | null,"finished_at"?: string | null,"held_at"?: string | null,"id"?: string,"obligation_due_date"?: string | null,"obligation_id"?: string | null,"priority"?: string,"reported_by_user_id"?: string | null,"started_at"?: string | null,"status"?: string,"tenant_id"?: string,"ticket_no"?: number,"ticket_type"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "asset_id"?: string,"assignee_user_id"?: string | null,"assignment_group_id"?: string | null,"backup_at"?: string | null,"cancelled_by_user_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"details"?: string | null,"finished_at"?: string | null,"fix_by"?: string | null,"fix_hours"?: number | null,"fix_missed_at"?: string | null,"held_at"?: string | null,"id"?: string,"obligation_due_date"?: string | null,"obligation_id"?: string | null,"priority"?: string,"reported_by_user_id"?: string | null,"respond_by"?: string | null,"respond_missed_at"?: string | null,"responded_at"?: string | null,"started_at"?: string | null,"status"?: string,"tenant_id"?: string,"ticket_no"?: number,"ticket_type"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -1483,14 +1483,14 @@ isOneToOne: false
                   ]
                 },"ticket_setting": {
                   Row: {
-                    "auto_create_from": string | null,"created_at": string,"created_by": string | null,"default_group_id": string | null,"default_lead_days": number,"deleted_at": string | null,"id": string,"tenant_id": string,"updated_at": string,"updated_by": string | null
+                    "auto_create_from": string | null,"created_at": string,"created_by": string | null,"default_group_id": string | null,"default_lead_days": number,"deleted_at": string | null,"fix_high_hours": number,"fix_low_hours": number,"fix_medium_hours": number,"id": string,"respond_breakdown_hours": number,"respond_planned_hours": number,"respond_request_hours": number,"tenant_id": string,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "auto_create_from"?: string | null,"created_at"?: string,"created_by"?: string | null,"default_group_id"?: string | null,"default_lead_days"?: number,"deleted_at"?: string | null,"id"?: string,"tenant_id": string,"updated_at"?: string,"updated_by"?: string | null
+                    "auto_create_from"?: string | null,"created_at"?: string,"created_by"?: string | null,"default_group_id"?: string | null,"default_lead_days"?: number,"deleted_at"?: string | null,"fix_high_hours"?: number,"fix_low_hours"?: number,"fix_medium_hours"?: number,"id"?: string,"respond_breakdown_hours"?: number,"respond_planned_hours"?: number,"respond_request_hours"?: number,"tenant_id": string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "auto_create_from"?: string | null,"created_at"?: string,"created_by"?: string | null,"default_group_id"?: string | null,"default_lead_days"?: number,"deleted_at"?: string | null,"id"?: string,"tenant_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "auto_create_from"?: string | null,"created_at"?: string,"created_by"?: string | null,"default_group_id"?: string | null,"default_lead_days"?: number,"deleted_at"?: string | null,"fix_high_hours"?: number,"fix_low_hours"?: number,"fix_medium_hours"?: number,"id"?: string,"respond_breakdown_hours"?: number,"respond_planned_hours"?: number,"respond_request_hours"?: number,"tenant_id"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -2110,7 +2110,7 @@ isOneToOne: false
                            },
 "list_tickets":
 { Args: { "p_after_no"?: number,"p_after_priority"?: string,"p_group_id"?: string,"p_limit"?: number,"p_priority"?: string,"p_status"?: string,"p_term"?: string,"p_type"?: string,"p_view": string }; Returns: {
-              "asset_id": string,"asset_name": string,"assignee_name": string,"assignee_user_id": string,"group_name": string,"id": string,"priority": string,"status": string,"tag": string,"ticket_no": number,"ticket_type": string,"title": string
+              "asset_id": string,"asset_name": string,"assignee_name": string,"assignee_user_id": string,"fix_by": string,"group_name": string,"held_at": string,"id": string,"priority": string,"respond_by": string,"status": string,"tag": string,"ticket_no": number,"ticket_type": string,"title": string
             }[]
                            },
 "location_asset_counts":
@@ -2166,6 +2166,9 @@ isOneToOne: false
 "save_ticket_rule":
 { Args: { "p_assignment_group_id": string,"p_category_id"?: string,"p_criticality"?: string,"p_id"?: string,"p_is_active": boolean,"p_lead_days"?: number,"p_location_id"?: string,"p_obligation_type"?: string,"p_ticket_type"?: string }; Returns: string
                            },
+"save_ticket_sla":
+{ Args: { "p_fix_high": number,"p_fix_low": number,"p_fix_medium": number,"p_respond_breakdown": number,"p_respond_planned": number,"p_respond_request": number }; Returns: undefined
+                           },
 "security_members":
 { Args: Record<PropertyKey, never>; Returns: {
               "display_name": string,"email": string,"kind": string,"status": string,"user_id": string
@@ -2220,7 +2223,7 @@ isOneToOne: false
                            },
 "ticket_detail":
 { Args: { "p_ticket_id": string }; Returns: {
-              "actions": (string)[],"asset_id": string,"asset_name": string,"assignee_name": string,"assignee_role": string,"assignee_user_id": string,"assignment_group_id": string,"backup_name": string,"created_at": string,"details": string,"group_name": string,"id": string,"lead_name": string,"location_id": string,"obligation_due_date": string,"obligation_name": string,"priority": string,"reported_by_name": string,"reported_by_user_id": string,"status": string,"tag": string,"ticket_no": number,"ticket_type": string,"title": string
+              "actions": (string)[],"asset_id": string,"asset_name": string,"assignee_name": string,"assignee_role": string,"assignee_user_id": string,"assignment_group_id": string,"backup_name": string,"created_at": string,"details": string,"finished_at": string,"fix_by": string,"group_name": string,"held_at": string,"id": string,"lead_name": string,"location_id": string,"obligation_due_date": string,"obligation_name": string,"priority": string,"reported_by_name": string,"reported_by_user_id": string,"respond_by": string,"responded_at": string,"status": string,"tag": string,"ticket_no": number,"ticket_type": string,"title": string
             }[]
                            },
 "ticket_people":
