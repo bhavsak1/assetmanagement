@@ -12,6 +12,7 @@ import { allowed, loadCatalog, loadRights, publicCatalog, QueryError, run } from
 import { aiMapper, loadChain, matchTemplate, rulesMapper, suggestMapping, templateLists, templateXlsx, type Target } from './mapping.ts';
 import { mcp, type RouteSchemas } from './mcp.ts';
 import { askModel, candidates, key, openValues, type Stored, type Value } from './values.ts';
+import { checkRule, RULE_SCHEMA, RULE_SYSTEM, RULE_TEXT_MAX, ruleInput, type RuleOutput } from './ticket-rule.ts';
 import { v1 } from './v1.ts';
 import { ImportError, type Cell } from './xlsx.ts';
 
@@ -382,6 +383,34 @@ export function buildApp({ verify, withUser, withKey, logger = false, corsOrigin
       return checkDraft(q, output, await loadOffer(q, await loadRights(q)));
     });
     req.log.info({ user_id: claims.sub, tenant_id: claims.tenant_id, ai_call_id: aiCallId, intent: draft.intent }, 'assist draft');
+    return { ai_call_id: aiCallId, ...draft };
+  });
+
+  // Story 12.13 (data-model-goal12.md §9): one sentence to a filled-in rule form through the gateway (feature
+  // ticket_rule). Code checks the answer and matches names among what the user can see. Nothing is written here.
+  app.post<{ Body: { sentence?: unknown } }>('/ai/ticket-rule', async (req, reply) => {
+    const claims = await claimsOf(req, reply);
+    if (!claims) return reply;
+    const sentence = typeof req.body?.sentence === 'string' ? req.body.sentence.trim() : '';
+    if (!sentence || sentence.length > RULE_TEXT_MAX) return reply.code(422).send({ error: 'bad_question' });
+    // Who cannot save the rule does not pay for a call. ai_begin checks the right again.
+    const may = await withUser(claims, async (q) => (await q<{ ok: boolean }>(
+      `select private.has_permission('ticket_config', 'manage') and private.tenant_can_write() as ok`)).rows[0]!.ok);
+    if (!may) return reply.code(403).send({ error: 'forbidden' });
+    if (!callModel) return reply.code(503).send({ error: 'ai_off' });
+    let output: RuleOutput, aiCallId: string;
+    try {
+      ({ output, ai_call_id: aiCallId } = await callModel<RuleOutput>({ claims, feature: 'ticket_rule', maxTokens: 2000,
+        system: RULE_SYSTEM, input: ruleInput(sentence), schema: RULE_SCHEMA }));
+    } catch (e) {
+      if (e instanceof AiError) return reply.code(AI_STATUS[e.code]).send({ error: e.code });
+      throw e;
+    }
+    const draft = await withUser(claims, async (q) => {
+      await q('set transaction read only');
+      return checkRule(q, output, sentence);
+    });
+    req.log.info({ user_id: claims.sub, tenant_id: claims.tenant_id, ai_call_id: aiCallId, left_out: draft.left_out.length }, 'ticket rule draft');
     return { ai_call_id: aiCallId, ...draft };
   });
 

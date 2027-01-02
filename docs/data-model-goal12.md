@@ -119,6 +119,17 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L73 | 12.12 | Camera and gallery | Two buttons on a phone, because the gallery picker of newer Android phones has no camera. A computer shows only "Choose photos" |
 | L74 | 12.12 | Small pictures | The same file as the full photo, loaded only when it comes into view. A separate small copy would double the files |
 | L75 | 12.12 | Is the content of the file checked | No, only its label and size. Postgres cannot read the file. It is always served as a picture, so a browser does not run it |
+| L76 | 12.13 | What a sentence can do | Make one new rule. It does not change, switch off or delete a rule, and it does not touch the default rule or the SLA |
+| L77 | 12.13 | When a name counts as found | When it is the same as the name or code, or when every word typed is in the name (a plural s does not matter). A name that only looks alike is offered in the list, never filled in. More than one match also stays empty |
+| L78 | 12.13 | Days before, or a service type, and no ticket type | The rule is for planned tickets, because only those have a due date. With "breakdown" or "request" in the sentence, the days or the service type are left out and named |
+| L79 | 12.13 | Is the sentence kept | No. The AI usage log keeps who, when and the cost, not the sentence or the answer, and not whether the rule was saved |
+| L80 | 12.13 | A sentence with more than one rule, or two values for one field | The first is filled in, the rest is listed. The admin writes a second sentence for it |
+| L81 | 12.13 | A category, location or group that is switched off | Not filled in, and named as switched off |
+| L82 | 12.13 | Shifts and free people | The model is told to list them as not supported, even when a group has such a name. The admin can pick that group in the form |
+| L83 | 12.13 | Saving while parts are left out | Allowed after a question that lists the parts, because the rule may take more tickets than the admin asked for |
+| L84 | 12.13 | Where the new rule goes | Last, just above the default, as with New rule (L29) |
+
+L76 to L84: used in 12.13, **to be confirmed by the owner**.
 
 L65 to L75: used in 12.12, **to be confirmed by the owner**.
 
@@ -383,6 +394,17 @@ As built in 12.11 (migration `12_11_vendor_email`, `renderVendor` and `sendVendo
 - **It names what it cannot do.** "Night shift" or "whoever is free" is listed as not supported, never guessed.
 - Cost: one call per rule written, about the size of a 10.9 chat draft ($0.0013, data-model-goal10.md §2.8). Running a rule costs nothing.
 - Needs the AI add-on, and a working Anthropic key on staging to review.
+
+As built (12.13, leans L76 to L84):
+
+- **The model gets the sentence only.** No category, location or group name is sent to it. The sentence is passed as data, and the instructions say so.
+- **Code decides** (`services/api/src/ticket-rule.ts`): every value is checked against what a rule can have, and names are matched among what the admin can see, in a read-only transaction. A name that is not in the sentence is refused. Text the model made up is never shown; the whole sentence is shown instead.
+- **Every part that is not used is listed**, with the reason: not found, only lookalikes, more than one match, switched off, not a possible value, for planned tickets only, not supported, or a second rule.
+- **Who:** `ticket_config.manage` in a company that can write. Without it the service answers 403 before any model call, and `private.ai_begin` checks the right again. The box shows only with that right and the AI add-on.
+- **Saving** goes through `save_ticket_rule`, as for a rule filled in by hand. The service writes no rule.
+- **If it fails**, the sentence stays and New rule works as before.
+- **Known limit:** if the model drops a part without naming it, code cannot tell. So the sentence is shown above the filled-in form, to compare.
+- `npm run eval -- ticket_rule` has 11 cases. It needs a provider key and was **not run** in this story, so the wording is not proven with the real model and the cost is still the estimate above.
 
 ## 10. Permissions
 

@@ -458,6 +458,39 @@
         "noPermission": "You do not have permission to change this.",
         "failed": "Could not change this. Refresh and try again."
       },
+      "plain": {
+        "title": "Write a rule in plain English",
+        "label": "Your rule",
+        "hint": "For example: For compressors in Pune, open a ticket 10 days before and give it to Pune mechanical. AI fills in a new rule. You check it and save it.",
+        "fill": "Fill in the form",
+        "busy": "Filling in…",
+        "filled": "Filled in from “{text}”. Check each field. Nothing is saved until you press Save rule.",
+        "leftOutTitle": "Not in this rule",
+        "leftOutHint": "Without these parts the rule can take more tickets than you asked for.",
+        "leftOut": {
+          "none": "{field}: nothing you can see is called “{text}”.",
+          "noGroup": "{field}: no group is called “{text}”. A rule gives tickets to a group, not to a person or a shift.",
+          "close": "{field}: nothing is called “{text}”. Closest: {options}.",
+          "several": "{field}: “{text}” fits more than one: {options}.",
+          "inactive": "{field}: {options} is switched off.",
+          "bad_value": "{field}: a rule cannot have the value “{text}”.",
+          "planned_only": "{field}: for planned tickets only, so “{text}” is left out.",
+          "unsupported": "Not supported: “{text}”.",
+          "other_rule": "For another rule: “{text}”. One sentence fills in one rule."
+        },
+        "confirm": "Save without these parts?",
+        "errors": {
+          "bad_question": "Type a sentence of up to 500 characters.",
+          "ai_off": "AI is switched off right now. Use New rule to fill in the form yourself.",
+          "ai_not_licensed": "AI is not part of your plan. Use New rule to fill in the form yourself.",
+          "ai_no_right": "You do not have permission to change ticket rules.",
+          "forbidden": "You do not have permission to change ticket rules.",
+          "ai_cap_reached": "The AI limit for this month is reached. Use New rule to fill in the form yourself.",
+          "ai_rate_limited": "Too many AI requests in a minute. Wait a moment and try again.",
+          "ai_failed": "AI could not read this just now. Try again, or use New rule to fill in the form yourself.",
+          "failed": "Could not fill in the form. Try again, or use New rule to fill in the form yourself."
+        }
+      },
       "type": "Ticket type",
       "any": "Any",
       "category": "Category",
@@ -514,7 +547,8 @@
         "import_values": "Import values",
         "insights": "Insights",
         "assist": "Ask Assetly",
-        "check": "Connection check"
+        "check": "Connection check",
+        "ticket_rule": "Ticket rules"
       },
       "statuses": { "started": "Running", "ok": "OK", "error": "Error", "lost": "Lost" }
     }
