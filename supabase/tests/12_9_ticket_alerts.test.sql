@@ -295,7 +295,9 @@ update public.tenant_membership set status = 'active' where user_id = pg_temp.u(
 
 -- ---------------------------------------------------------------- 7. The daily summary leaves tickets out.
 update public.notification set emailed_on = null where ticket_email_id is null and event_type like 'ticket.%';
-select private.queue_email_digests('2027-01-02 03:30Z');
+-- The test service above made due-soon alerts, which do belong in a summary. The day is one no local row can have.
+update public.notification set emailed_on = '2000-01-01' where emailed_on is null and event_type not like 'ticket.%';
+select private.queue_email_digests('2040-01-02 03:30Z');
 select is((select count(*)::int from private.notification_email where status = 'pending'), 0, 'ticket alerts alone make no summary');
 insert into public.notification (tenant_id, user_id, event_id, event_type, domain, asset_id, payload, emailed_on) values
   ('00000000-0000-0000-0000-00000000000a', pg_temp.u('planner'), gen_random_uuid(), 'obligation.overdue', 'obligation', '00000000-0000-0000-0000-0000000129a1', '{"name": "T129 due"}', null);
