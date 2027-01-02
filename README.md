@@ -78,9 +78,11 @@ Staging test users (one tenant each, until the "Choose company" screen exists):
 
 The web app does not call `select_tenant()` yet, so a fresh token has no `tenant_id` and tenant data stays hidden until that call and a session refresh.
 
-### Demo tenant (story 5.6)
+### Demo tenant (stories 5.6 and 12.14)
 
 `scripts/demo-tenant.sql` builds "Demo Manufacturing Pvt Ltd" (slug `demo-manufacturing`; INR, en-IN, Asia/Kolkata): 3 plants and 14 locations, 21 categories with warranty terms and default obligations, two tenant statuses (Standby, Under repair), 8 vendors with contacts and GSTIN, 150 assets, warranties and 4 AMCs (some expiring, expired, never covered), 285 obligations (about 10% overdue, 10% due soon) and about 440 service records. No attachments. Dates are relative to today, so the dashboard stays live until the next run.
+
+Tickets (12.14): 4 assignment groups (Pune mechanical, Pune electrical, Plant maintenance, Calibration desk), 4 rules with Plant maintenance as the default, the product's SLA hours, and 18 tickets over every type and status, with timelines, comments and service records. Automatic tickets are off. No photos and no vendor emails.
 
 It is one all-or-nothing DO block run as postgres. It never creates auth users or handles passwords.
 
@@ -92,6 +94,15 @@ docker exec -i supabase_db_assetly psql -U postgres < scripts/demo-tenant-check.
 On staging, run the same file as postgres (Supabase MCP `execute_sql`, or psql with the DB password), then `scripts/demo-tenant-check.sql`.
 
 - **Reset:** run it again. The old copy is renamed `Demo Manufacturing (retired …)`, slug `demo-manufacturing-r<timestamp>`, suspended, and its memberships disabled (the audit log is append-only, so nothing is deleted). A fresh copy is built.
+- **What a reset takes out of view:** everything made by hand in the demo company (tickets, rules, assets, saved Insights widgets), its AI add-on, its API keys and connections. Keys of the old copy stop working. Everyone signs in again. To put the AI add-on back (monthly limit $5 unless `limit_value` says otherwise):
+
+  ```sql
+  insert into public.tenant_entitlement (tenant_id, feature_code)
+  select id, 'ai_addon' from public.tenant where slug = 'demo-manufacturing';
+  ```
+
+- **Alerts and email:** a run sends none, and Alerts start empty. After it the demo is live: a ticket raised, assigned or moved by hand alerts and emails the demo users, and "Email vendor" sends to a made-up `.example` address, which bounces.
+- **Ageing:** open tickets turn late as days pass. Reset on the morning of a customer demo.
 - **Guard:** it touches only the tenant with slug `demo-manufacturing` and name `Demo Manufacturing Pvt Ltd`, and stops otherwise. It also stops if a demo email is a member of any non-demo tenant.
 - **Logins:** add these in the dashboard first (Authentication, Add user, auto-confirm). A missing one is skipped with a NOTICE; run again after adding it.
 
