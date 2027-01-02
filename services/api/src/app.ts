@@ -6,7 +6,7 @@ import { ASK_SCHEMA, askInput, askSystem, QUESTION_MAX, salvage, type AskOutput 
 import { assistInput, assistSchema, assistSystem, checkDraft, loadOffer, MESSAGE_MAX, type AssistOutput } from './assist.ts';
 import type { Verify } from './auth.ts';
 import type { Claims, createDb } from './db.ts';
-import type { JobsVerify } from './email.ts';
+import { renderVendor, type JobsVerify, type VendorFacts, type VendorResult } from './email.ts';
 import { HEADER_SCAN, stageXlsx } from './imports.ts';
 import { allowed, loadCatalog, loadRights, publicCatalog, QueryError, run } from './insights.ts';
 import { aiMapper, loadChain, matchTemplate, rulesMapper, suggestMapping, templateLists, templateXlsx, type Target } from './mapping.ts';
@@ -24,7 +24,7 @@ type Deps = {
   corsOrigins?: string[];
   maxParses?: number;
   // 9.1: off (no route) unless configured.
-  jobs?: { verify: JobsVerify; email: () => Promise<{ sent: number; failed: number; failures: string[] }> };
+  jobs?: { verify: JobsVerify; email: () => Promise<{ sent: number; failed: number; failures: string[] }>; vendor: (id: string) => Promise<VendorResult | null> };
   // 10.1: the AI gateway. Without it every AI route answers ai_off.
   callModel?: CallModel;
 };
@@ -401,7 +401,51 @@ export function buildApp({ verify, withUser, withKey, logger = false, corsOrigin
     return reply.code(204).send();
   });
 
-  // Story 9.1 and 12.9: the daily email summary and ticket emails, called by Cloud Scheduler with a Google OIDC token. Outside /v1.
+  // Story 12.11 (data-model-goal12.md §8): email the vendor from a ticket. The body has ids and a note, nothing else is
+  // read from it. Postgres picks the address and the facts under the sender's rights; renderVendor makes the text.
+  type VendorBody = { vendor_id?: unknown; contact_id?: unknown; note?: unknown; seen?: unknown } | null;
+  for (const send of [false, true]) {
+    app.post<{ Params: { id: string }; Body: VendorBody }>(`/tickets/:id/vendor-email${send ? '' : '/preview'}`, async (req, reply) => {
+      const claims = await claimsOf(req, reply);
+      if (!claims) return reply;
+      const { vendor_id: vendor = null, contact_id: contact = null, note = '', seen } = req.body ?? {};
+      const isId = (v: unknown) => typeof v === 'string' && UUID.test(v);
+      if (!UUID.test(req.params.id)) return reply.code(404).send({ error: 'not_found' });
+      if (typeof note !== 'string' || note.length > 1000 || ![vendor, contact].every((v) => isId(v) || (v === null && !send))
+          || (send && typeof seen !== 'string')) return reply.code(422).send({ error: 'bad_request' });
+      if (send && !jobs) return reply.code(503).send({ error: 'email_off' }); // before anything is queued
+      try {
+        if (!send) {
+          const { facts, ...draft } = await withUser(claims, async (q) => (await q<{ d: { facts: VendorFacts | null } & Record<string, unknown> }>(
+            'select private.vendor_email_draft($1, $2, $3) as d', [req.params.id, vendor, contact])).rows[0]!.d);
+          const mail = facts && renderVendor({ ...facts, note });
+          return { ...draft, mail: mail && { to: mail.to, reply_to: mail.replyTo, subject: mail.subject, text: mail.text } };
+        }
+        const queued = await withUser(claims, async (q) => (await q<{ r: { id?: string; blocked?: string; next_at?: string | null } }>(
+          'select private.send_vendor_email($1, $2, $3, $4, $5) as r', [req.params.id, vendor, contact, seen, note.replaceAll('\0', '')])).rows[0]!.r);
+        if (!queued.id) return reply.code(409).send({ error: queued.blocked, next_at: queued.next_at });
+        // It is saved. Whatever goes wrong from here, the job sends it, so the answer is never an error.
+        let result: VendorResult = { status: 'waiting' };
+        try {
+          result = await jobs!.vendor(queued.id) ?? result;
+        } catch (e) {
+          req.log.error(e, 'vendor email left to the job');
+        }
+        if (result.failure) req.log.error({ user_id: claims.sub, tenant_id: claims.tenant_id }, `vendor email failed ${result.failure}`);
+        req.log.info({ user_id: claims.sub, tenant_id: claims.tenant_id, ticket_id: req.params.id, vendor_email_id: queued.id, status: result.status }, 'vendor email');
+        return { status: result.status, at: result.at };
+      } catch (e) {
+        const code = (e as { code?: string }).code;
+        if (code === '42501') return reply.code(403).send({ error: 'forbidden' });
+        if (code === 'P0002') return reply.code(404).send({ error: 'not_found' });
+        if (code === '22023') return reply.code(409).send({ error: 'closed' });
+        if (code === '23514') return reply.code(409).send({ error: 'changed' });
+        throw e;
+      }
+    });
+  }
+
+  // Story 9.1, 12.9 and 12.11: the daily email summary and ticket emails, called by Cloud Scheduler with a Google OIDC token. Outside /v1.
   if (jobs) {
     app.post('/jobs/email', async (req, reply) => {
       const token = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1];

@@ -18,6 +18,7 @@ import { SettingsPage } from './Settings'
 import { SecurityPage } from './Security'
 import { TicketPage } from './Ticket'
 import { TicketsPage } from './Tickets'
+import { VendorEmailPage } from './VendorEmail'
 import { AccountMenu, readCollapsed, TopSearch, writeCollapsed } from './TopBar'
 import { VendorsPage } from './Vendors'
 import { TenantFmt } from './format'
@@ -498,6 +499,7 @@ export function App() {
         <Route path="/assets/:assetId/edit" element={<AssetFormPage tenantId={tenantId ?? ''} can={can} />} />
         <Route path="/tickets" element={<TicketsPage />} />
         <Route path="/tickets/:ticketId" element={<TicketPage can={can} />} />
+        <Route path="/tickets/:ticketId/vendor-email" element={<VendorEmailPage />} />
         <Route path="/maintenance" element={<MaintenancePage tenantId={tenantId ?? ''} can={can} />} />
         <Route path="/categories" element={<CategoriesPage tenantId={tenantId ?? ''} canManage={can('category_config', 'manage')} />} />
         <Route path="/vendors" element={<VendorsPage tenantId={tenantId ?? ''} can={can} />} />

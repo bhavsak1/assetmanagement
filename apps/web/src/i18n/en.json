@@ -73,6 +73,7 @@
       "ticket.respond_missed": "Nobody has it in time",
       "ticket.fix_missed": "Late to fix",
       "ticket.unassigned": "Needs a new person, the last one left",
+      "ticket.vendor_email_failed": "Vendor email not sent",
       "ticket.cancelled": "Cancelled",
       "ticket.cancelledAuto": "Cancelled automatically",
       "other": "Alert"
@@ -1208,7 +1209,8 @@
       "moveFirst": "Move to a group",
       "edit": "Change title or priority",
       "cancel": "Cancel ticket",
-      "reopen": "Reopen"
+      "reopen": "Reopen",
+      "email_vendor": "Email vendor"
     },
     "dialog": {
       "close": "Close",
@@ -1292,7 +1294,16 @@
       "dueMoved": "The due date of the service changed",
       "dueDate": "Due date",
       "commented": "{who}",
-      "change": "{field}: {from} → {to}"
+      "change": "{field}: {from} → {to}",
+      "vendor_emailed": "{who} emailed the vendor, {to}",
+      "vendor_emailed_unnamed": "{who} emailed the vendor",
+      "vendor_email_failed": "The email to the vendor, {to}, was not sent",
+      "vendor_email_failed_unnamed": "The email to the vendor was not sent",
+      "vendorEmailWhy": {
+        "failed": "The email service did not take it. Call the vendor, or try again.",
+        "closed": "The ticket was closed before it could go out.",
+        "changed": "The contact, the cover or the sender changed before it could go out."
+      }
     },
     "errors": {
       "load": "Could not load this ticket. Reload the page.",
@@ -1301,6 +1312,44 @@
       "gone": "This ticket is no longer open to you.",
       "target": "This person or group cannot take the ticket now. Choose another one.",
       "reason": "Enter a reason.",
+      "failed": "That did not work. Try again."
+    }
+  },
+  "vendorEmail": {
+    "title": "Email the vendor",
+    "loading": "Writing the email…",
+    "back": "Back to {no}",
+    "backPlain": "Back to the ticket",
+    "vendor": "Vendor",
+    "vendorHint": "Picked from the asset's cover: warranty first, then AMC.",
+    "contact": "Contact",
+    "primary": "{name} (primary)",
+    "note": "Note to the vendor (optional)",
+    "preview": "Email preview",
+    "to": "To",
+    "replyTo": "Replies go to",
+    "subject": "Subject",
+    "send": "Send email",
+    "sending": "Sending…",
+    "sent": "Sent to {to} at {time}. It is in the ticket's timeline.",
+    "waiting": "Not sent yet. The email to {to} is saved and goes out by itself as soon as the email service takes it. The ticket's timeline shows when it went, and you get an alert if it cannot be sent. If it is urgent, call the vendor.",
+    "blocked": {
+      "no_cover": "No warranty, AMC or other contract covers this asset today, so there is no vendor to email. Cover is added on the asset page.",
+      "no_contact": "{vendor} has no contact with an email address. Add one on the Vendors page, or choose another vendor.",
+      "no_sender_email": "Your login has no email address the vendor could reply to. Ask the group lead to send it.",
+      "waiting": "An email about this ticket is waiting to go out since {last}. It goes by itself. If it is urgent, call the vendor.",
+      "ticket_limit": "An email about this ticket was sent at {last}. The next one can go after {next}.",
+      "tenant_limit": "Your company has used its vendor emails for today. The next one can go after {next}. If it is urgent, call the vendor.",
+      "all_limit": "No more vendor emails can go out today. The next one can go after {next}. If it is urgent, call the vendor."
+    },
+    "errors": {
+      "forbidden": "You cannot email the vendor of this ticket.",
+      "not_found": "This ticket does not exist or you cannot see it.",
+      "closed": "This ticket is closed, so no email can be sent.",
+      "changed": "Something changed since you opened this page. Nothing was sent. Check the email below and send again.",
+      "email_off": "Email is not set up here, so nothing was sent.",
+      "refused": "The email service refused {to}, so nothing was sent. Check the address on the Vendors page or choose another contact.",
+      "noAnswer": "There was no answer. This page shows whether the email was saved.",
       "failed": "That did not work. Try again."
     }
   },

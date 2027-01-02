@@ -2,7 +2,7 @@ import { createGateway, providersFromEnv } from './ai.ts';
 import { buildApp } from './app.ts';
 import { createVerifier } from './auth.ts';
 import { createDb, createJobsDb } from './db.ts';
-import { createJobsVerifier, createResend, runEmailJob } from './email.ts';
+import { createJobsVerifier, createResend, runEmailJob, sendVendorEmail } from './email.ts';
 
 function env(name: string): string {
   const value = process.env[name];
@@ -17,7 +17,7 @@ let jobs;
 if (jobsDb) {
   const send = createResend(env('EMAIL_API_KEY'), env('EMAIL_FROM'));
   const appUrl = env('APP_URL');
-  jobs = { verify: createJobsVerifier(env('JOBS_AUDIENCE'), env('JOBS_INVOKER')), email: () => runEmailJob(jobsDb.query, send, appUrl) };
+  jobs = { verify: createJobsVerifier(env('JOBS_AUDIENCE'), env('JOBS_INVOKER')), email: () => runEmailJob(jobsDb.query, send, appUrl), vendor: (id: string) => sendVendorEmail(jobsDb.query, send, id) };
 }
 // Story 10.1: AI is off unless AI_ENABLED=true (the kill switch) and a provider is configured.
 const callModel = createGateway({ withUser: db.withUser, providers: providersFromEnv(), enabled: process.env.AI_ENABLED === 'true' });

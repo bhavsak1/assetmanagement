@@ -1786,6 +1786,35 @@ td.actions::after {
   margin-top: var(--space-6);
 }
 
+/* 12.11: email the vendor. */
+.mail-form {
+  width: 340px;
+  flex: none;
+}
+
+.mail-form .field:first-child,
+.mail dl,
+.mail-none {
+  margin-top: 0;
+}
+
+.page-head + .narrow > .banner {
+  margin-top: var(--space-5);
+}
+
+.mail dl {
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.mail pre {
+  margin: var(--space-6) 0 0;
+  font: inherit;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* 12.5: Report a problem, one narrow column with two big choices. */
 .narrow {
   max-width: 560px;
@@ -1846,6 +1875,29 @@ td.actions::after {
   .side {
     width: auto;
     order: 0;
+  }
+
+  .mail-form {
+    width: auto;
+  }
+
+  /* The one button stays in reach under a long preview. */
+  .send-bar {
+    position: sticky;
+    bottom: 0;
+    padding: var(--space-5) 0;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-bg);
+  }
+
+  .send-bar .spacer {
+    display: none;
+  }
+
+  .send-bar .btn {
+    flex: 1;
+    justify-content: center;
+    min-height: var(--touch-target);
   }
 
   .ticket-actions {
