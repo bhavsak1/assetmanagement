@@ -31,12 +31,14 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 const a = t.ticket.actions
 const row = (n: number, over = {}) => ({
   id: `t${n}`, ticket_no: n, ticket_type: 'breakdown', title: `Oil leak ${n}`, priority: 'high', status: 'new', asset_id: 'a1',
-  asset_name: 'Compressor 02', tag: 'PNE-0188', group_name: null, assignee_user_id: null, assignee_name: null, ...over,
+  asset_name: 'Compressor 02', tag: 'PNE-0188', group_name: null, assignee_user_id: null, assignee_name: null,
+  respond_by: null, fix_by: null, held_at: null, ...over,
 })
 const ticket = {
   ...row(127), status: 'assigned', details: 'Oil on the floor', created_at: '2027-01-08T02:10:00Z', location_id: null, assignment_group_id: 'g1', group_name: 'Pune mechanical',
   lead_name: 'Asha', backup_name: 'Meera', assignee_user_id: 'ravi', assignee_name: 'Ravi', assignee_role: 'member', reported_by_user_id: 'divya', reported_by_name: 'Divya',
   obligation_name: null, obligation_due_date: null, actions: ['comment', 'move', 'refuse', 'start'],
+  responded_at: null, finished_at: null,
 }
 
 let root: Root
@@ -113,8 +115,8 @@ test('the page shows only the buttons the database allows, and says who and what
   const text = container.textContent
   for (const part of ['T-127', 'Oil leak 127', 'Compressor 02', 'Pune mechanical', 'Ravi', 'Divya', 'Asha', 'Meera']) expect(text).toContain(part)
   expect(container.querySelector('a[href="/assets/a1"]')).not.toBeNull()
-  // Nobody is told and nothing is timed before 12.9 and 12.10. Finish comes after Start.
-  expect(text).not.toMatch(/Finish|Email vendor|Respond|Fix by/)
+  // Finish comes after Start.
+  expect(text).not.toMatch(/Finish|Email vendor/)
   await press(t.assetDetail.more)
   expect(buttons(container.querySelector('.more-menu')!)).toEqual([a.move])
 })
@@ -288,6 +290,8 @@ test('timeline sentences', () => {
   expect(say({ kind: 'assigned', data: { from: null, to: 'ravi' }, to_name: 'Ravi' })).toBe('Ravi took the ticket')
   expect(say({ kind: 'assigned', data: { from: null, to: 'imran' }, to_name: 'Imran' })).toBe('Ravi assigned it to Imran')
   expect(say({ kind: 'backup', actor_user_id: null, actor_name: null, to_name: 'Meera' })).toBe('Given to the backup, Meera')
+  expect(say({ kind: 'backup', actor_user_id: null, to_name: 'Meera', data: { to: 'm', reason: 'late' } })).toBe('Nobody had it in time, so it went to the backup, Meera')
+  expect(say({ kind: 'fix_missed', actor_user_id: null })).toBe(t.ticket.timeline.fix_missed)
   expect(say({ kind: 'held', note: 'Waiting for a seal', actor_name: null })).toBe('Former member put it on hold | Waiting for a seal')
   expect(say({ kind: 'done', note: 'Seal replaced' })).toBe('Ravi finished the ticket | Seal replaced')
   expect(say({ kind: 'undone' })).toBe('Ravi undid the work, and the ticket is open again')
@@ -343,4 +347,29 @@ test('the list: Next sends the last row shown, Previous goes back', async () => 
 test('filters and cursor', () => {
   expect(filterArgs({ q: '  ', type: '', priority: '', status: '', group_id: '' })).toEqual({})
   expect(nextCursor([row(1)])).toBeUndefined()
+})
+
+// Story 12.10. Times are moved around the real clock, because the page reads it when the ticket loads.
+const hours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString()
+const fact = (name: string) => [...container.querySelectorAll('.ticket-summary dt')].find((x) => x.textContent === name)?.nextElementSibling?.textContent
+test.each([
+  ['in time', { status: 'assigned', respond_by: hours(-1), responded_at: hours(-2), fix_by: hours(21.5) }, /Met$/, /in 21 h$/],
+  ['late', { status: 'in_progress', respond_by: hours(-5), responded_at: hours(-2), fix_by: hours(-3.1) }, /Late$/, /late by 3 h 6 min$/],
+  ['new', { status: 'new', respond_by: hours(1.2), fix_by: hours(100) }, /in 1 h 1[12] min$/, /in 4 d$/],
+  ['on hold, past the target by now', { status: 'on_hold', respond_by: hours(-60), responded_at: hours(-61), fix_by: hours(-1), held_at: hours(-50) }, /Met$/, /^Paused while on hold $/],
+  ['on hold, late before it', { status: 'on_hold', fix_by: hours(-60), held_at: hours(-50) }, /^—$/, /^Paused while on hold Late$/],
+  ['done late', { status: 'done', fix_by: hours(-60), finished_at: hours(-50) }, /^—$/, /Late$/],
+  ['cancelled', { status: 'cancelled', respond_by: hours(-60), fix_by: hours(-60) }, /^—$/, /^—$/],
+])('the targets on the ticket page: %s', async (_name, over, respond, fix) => {
+  db.results.ticket_detail = { data: [{ ...ticket, ...over }], error: null }
+  await render('/tickets/t127')
+  expect(fact(t.ticket.sla.respondBy)).toMatch(respond)
+  expect(fact(t.ticket.sla.fixBy)).toMatch(fix)
+})
+
+test('the list marks a late ticket', async () => {
+  db.results.list_tickets = { data: [row(1, { respond_by: hours(-1.5) }), row(2, { respond_by: hours(3.5) })], error: null }
+  await render('/tickets')
+  expect([...container.querySelectorAll('.c-due')].map((c) => c.textContent)).toEqual(['Respond late 1 h', 'Respond in 3 h'])
+  expect(container.querySelectorAll('.c-due .late')).toHaveLength(1)
 })

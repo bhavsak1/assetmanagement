@@ -34,6 +34,9 @@ function ticketWhat(type: string, p: Record<string, unknown>) {
     case 'ticket.refused': return 'Refused';
     case 'ticket.backup': return p.to_you ? 'Assigned to you as backup' : 'Given to the backup';
     case 'ticket.undone': return 'Work undone, open again';
+    case 'ticket.respond_missed': return 'Nobody has it in time';
+    case 'ticket.fix_missed': return 'Late to fix';
+    case 'ticket.unassigned': return 'Needs a new person, the last one left';
     default: return 'Ticket changed';
   }
 }

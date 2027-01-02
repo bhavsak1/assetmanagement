@@ -8,9 +8,11 @@ import type { Database } from './types/database'
 // Story 12.4: the Tickets list (docs/assetly-screens.html, Tickets). Rows come from list_tickets and the tab numbers
 // from ticket_counts, both under the reader's own rights. The filter panel is the 5.3 Maintenance one.
 type Fn = Database['public']['Functions']
-// Null when there is no group or assignee, when the person has left, or without the right to see assets.
-type Row = Omit<Fn['list_tickets']['Returns'][number], 'asset_name' | 'tag' | 'group_name' | 'assignee_user_id' | 'assignee_name'> &
-  Record<'asset_name' | 'tag' | 'group_name' | 'assignee_user_id' | 'assignee_name', string | null>
+// Null when there is no group or assignee, when the person has left, or without the right to see assets. A target is
+// null on a ticket from before 12.10.
+type Blank = 'asset_name' | 'tag' | 'group_name' | 'assignee_user_id' | 'assignee_name' | 'respond_by' | 'fix_by' | 'held_at'
+type Row = Omit<Fn['list_tickets']['Returns'][number], Blank> &
+  Record<Blank, string | null>
 export type Cursor = { priority: string; no: number }
 export type Filters = { q: string; type: string; priority: string; status: string; group_id: string }
 
@@ -49,6 +51,30 @@ export function Priority({ value }: { value: string }) {
   return value === 'high' ? <b>{text}</b> : text
 }
 
+// How long, in the largest unit that fits; exact adds the minutes to a few hours.
+export function timeSpan(ms: number, exact = false): string {
+  const min = Math.floor(Math.abs(ms) / 60_000)
+  const say = (text: string, n: number) => text.replace('{n}', String(n))
+  if (min < 60) return say(k.due.minutes, min)
+  const h = Math.floor(min / 60)
+  if (h >= 48) return say(k.due.days, Math.floor(h / 24))
+  return say(k.due.hours, h) + (exact && h < 10 && min % 60 ? ` ${say(k.due.minutes, min % 60)}` : '')
+}
+
+// 12.10: the target that counts now. Respond while the ticket is new, then fix; a missed fix always comes first.
+// On hold the fix clock stands still, so it is late only if it was late when the hold began.
+export function dueText(r: { status: string; respond_by: string | null; fix_by: string | null; held_at: string | null }, now: number): { text: string; tone?: 'late' | 'muted' } {
+  const open = r.status !== 'done' && r.status !== 'cancelled'
+  const left = (by: string | null) => (by && open ? Date.parse(by) - (r.held_at ? Date.parse(r.held_at) : now) : undefined)
+  const fix = left(r.fix_by)
+  const respond = r.status === 'new' ? left(r.respond_by) : undefined
+  const say = (text: string, ms: number) => text.replace('{time}', timeSpan(ms))
+  if (fix !== undefined && fix < 0) return { text: say(k.due.fixLate, fix), tone: 'late' }
+  if (r.held_at) return { text: k.due.paused, tone: 'muted' }
+  if (respond !== undefined) return respond < 0 ? { text: say(k.due.respondLate, respond), tone: 'late' } : { text: say(k.due.respondIn, respond) }
+  return fix === undefined ? { text: '—', tone: 'muted' } : { text: say(k.due.fixIn, fix) }
+}
+
 // No id: nobody yet. An id without a name: someone who has left the company.
 export const personName = (id: string | null, name: string | null) => (id ? (name ?? t.settings.groups.left) : k.noOne)
 
@@ -62,7 +88,7 @@ export function TicketsPage() {
   const [open, setOpen] = useState(false)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const [pages, setPages] = useState<Cursor[]>([])
-  const [loaded, setLoaded] = useState<{ key: string; rows: Row[]; error: boolean }>()
+  const [loaded, setLoaded] = useState<{ key: string; rows: Row[]; error: boolean; at: number }>()
   const [counts, setCounts] = useState<{ key: string; c?: Fn['ticket_counts']['Returns'][number] }>()
   const [groups, setGroups] = useState<{ id: string; name: string }[]>([])
 
@@ -90,7 +116,7 @@ export function TicketsPage() {
   const key = JSON.stringify(args)
   useEffect(() => {
     let live = true
-    void supabase.rpc('list_tickets', args).then(({ data, error }) => live && setLoaded({ key, rows: data ?? [], error: !!error }))
+    void supabase.rpc('list_tickets', args).then(({ data, error }) => live && setLoaded({ key, rows: data ?? [], error: !!error, at: Date.now() }))
     return () => {
       live = false
     }
@@ -121,6 +147,7 @@ export function TicketsPage() {
   const rows = loaded?.key === key ? loaded.rows : undefined
   const shown = rows?.slice(0, PAGE) ?? []
   const next = rows && nextCursor(rows)
+  const due = (r: Row) => dueText(r, loaded?.at ?? 0)
   const count = (v: (typeof views)[number]) => {
     const n = counts?.key === countKey ? counts.c?.[v] : undefined
     return n === undefined ? '…' : n > 10000 ? t.assets.manyCount : showNumber(n, tenant)
@@ -262,6 +289,9 @@ export function TicketsPage() {
                     </td>
                     <td className={r.group_name ? 'c-group' : 'c-group muted'}>{r.group_name ?? k.noGroup}</td>
                     <td className={r.assignee_user_id ? 'c-who' : 'c-who muted'}>{personName(r.assignee_user_id, r.assignee_name)}</td>
+                    <td className="c-due nowrap">
+                      <span className={due(r).tone}>{due(r).text}</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

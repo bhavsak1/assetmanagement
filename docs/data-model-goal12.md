@@ -1,6 +1,6 @@
 # Goal 12 design: tickets (stories 12.0 to 12.14)
 
-**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.9 (status in `stories-tracker.md`). This is the first Phase 2 goal.
+**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.10 (status in `stories-tracker.md`). This is the first Phase 2 goal.
 
 **Goal:** a ServiceNow-like ticket system tied to assets. A service close to its due date opens one ticket in the right group. The lead gives it to an engineer, the engineer finishes it on a phone, and the service history and next due date update once. Breakdowns and requests follow the same path.
 
@@ -44,7 +44,7 @@ Assigning an **engineer** by availability was in the first request. It is later 
 
 | # | Story | Question | Lean |
 |---|---|---|---|
-| L1 | 12.2 | Who may change groups, rules and SLA | Tenant Admin and Plant Manager. Planner and Auditor can look. Groups and rules: **confirmed by the owner, 1 Jan 2027**. SLA: to confirm in 12.10 |
+| L1 | 12.2 | Who may change groups, rules and SLA | Tenant Admin and Plant Manager. Planner and Auditor can look. Groups and rules: **confirmed by the owner, 1 Jan 2027**. SLA: built the same way in 12.10, to confirm |
 | L2 | 12.8 | A weekly service with 7 days' lead always has a ticket open | The ticket never opens earlier than half the interval before the due date (weekly: 3 days) |
 | L3 | 12.9 | Can a person turn ticket emails off | The existing email switch covers both, renamed "Email me alerts and tickets" |
 | L4 | 12.10 | A member leaves the company with open tickets | The job puts them back to New in the same group and alerts the lead |
@@ -87,8 +87,19 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L41 | 12.9 | Sharing the 100 emails a day | Daily summaries go first. Ticket emails stop at 60 a day (UTC, as Resend counts). The rest waits and is grouped into fewer emails after 05:30 in India |
 | L42 | 12.9 | The alert was already read in the app | The email still goes, as every ticket gets one (decision 9) |
 | L43 | 12.9 | An engineer whose ticket is given to someone else, moved or cancelled | Not told, as in the §7 table |
+| L44 | 12.10 | Tickets that are open when this goes live | Their clocks start at go-live, so nothing is handed over or alerted at once. Somebody who already has a ticket gets no respond target. A planned ticket whose due date has passed shows as late, with no alert |
+| L45 | 12.10 | The clocks after an undo or a reopen | A reopened ticket starts both clocks again. After an undo the fix clock goes on from where it stopped when the ticket was finished; respond starts again only if nobody has the ticket. A planned ticket keeps the end of its due date |
+| L46 | 12.10 | Changed SLA hours | Only for clocks that start later. A move takes the respond hours of that day, and a priority change the fix hours of that day, counted from the same start |
+| L47 | 12.10 | A planned ticket opened for a service that is already overdue | Late at once. The new-ticket alert goes as always, and no second one about being late |
+| L48 | 12.10 | What counts as responded | Somebody has the ticket, by a person's action or by the hand-over to the backup. After a hand-over by the timer it shows Late. A refusal with nobody to take over ends it: the target stays, and if it then passes the lead is told once more |
+| L49 | 12.10 | A backup who got the ticket from a person and refuses | Counts as used. The timer and a later refusal do not give it to them again. A move, a reopen or an undo clears it (L8) |
+| L50 | 12.10 | The backup after a member left (L4) | The respond time starts again, and the backup gets the ticket if nobody takes it in time. A login that is switched off for a while counts as left |
+| L51 | 12.10 | A target that changes after it was missed | If the new target is still ahead, the ticket is no longer late and can be late again, with a new alert. A higher priority can make a ticket late at once: the lead and the assignee are told |
+| L52 | 12.10 | Limits for the hours | Whole hours from 1 to 2160 (90 days) |
 
-L2 and L32 to L36: **confirmed by the owner, 2 Jan 2027**. L3 and L37 to L43: built, to confirm.
+L4 and L44 to L52, and L1 for SLA: built in 12.10, to confirm.
+
+L2 and L32 to L36: **confirmed by the owner, 2 Jan 2027**. L3 and L37 to L43: **confirmed by the owner, 2 Jan 2027**.
 
 L6 to L31: **confirmed by the owner, 1 Jan 2027**.
 
@@ -141,6 +152,14 @@ Every action is a definer function that checks the tenant, the right, `asset_in_
 - **Otherwise:** the ticket is new, and the lead is told. It never loops.
 - **No lead, or no group:** holders of `ticket.manage` with the asset in scope are told.
 
+As built in 12.10 (migration `12_10_ticket_sla`, tests in `12_10_ticket_sla.test.sql`):
+
+- **One place for the clocks:** the trigger `private.ticket_clocks` on `ticket`. Every action and the job only change the status, group, priority or due date, as before, and the trigger sets and moves the targets. An open ticket whose target is null gets one that starts now. To restart a clock, an action sets its target to null.
+- **When they move:** a move and a member who left restart respond. The fix target moves on by the time on hold, however the hold ends, and follows the due date of a planned ticket.
+- **Planned:** the last second of the due date in the company's time zone at that moment. A company that changes its time zone keeps the targets of its open tickets.
+- **Missed marks:** `respond_missed_at` and `fix_missed_at` are set once per target, so the job acts once. A ticket that is finished late before the job comes by gets its mark without an alert.
+- **Backup:** `private.ticket_backup` says who may get the ticket. A refusal and the timer both use it.
+
 ## 4. Tables
 
 All follow the 1.4 pattern with the 6.1 scope clause on `asset_id` where there is an asset, standard columns, audit trigger and a `tests.cross_tenant` line.
@@ -175,7 +194,8 @@ All follow the 1.4 pattern with the 6.1 scope clause on `asset_id` where there i
 | `started_at`, `finished_at`, `held_at` | timestamptz null | |
 | `cancelled_by_user_id` | uuid null | Cancelled with null here means the system did it |
 | `backup_at` | timestamptz null | The backup was used (§3.1) |
-| `respond_by`, `responded_at`, `respond_missed_at`, `fix_by`, `fix_missed_at` | timestamptz null | Added in 12.10 |
+| `respond_by`, `responded_at`, `respond_missed_at`, `fix_by`, `fix_missed_at` | timestamptz null | 12.10, set by a trigger (§3.1) |
+| `fix_hours` | smallint null | 12.10: the hours inside `fix_by`, for a later priority change. Null when planned |
 
 - **Never two tickets for one service:** unique `(tenant_id, obligation_id)` while open, and unique `(tenant_id, obligation_id, obligation_due_date)`. A cancelled ticket is reopened, not copied.
 - No insert or update grant. Tickets are cancelled, never deleted.
@@ -199,7 +219,7 @@ As built in 12.3:
 | Table | Columns |
 |---|---|
 | `ticket_rule` | `sort_order`, `is_active`, conditions `ticket_type`, `category_id`, `location_id`, `criticality`, `obligation_type` (null means any), result `assignment_group_id`, `lead_days` (0 to 365, planned only, null means the default) |
-| `ticket_setting` | One row per tenant: `default_group_id`, `default_lead_days` (7). No row means the defaults. `auto_create_from date` (12.8): the day the switch was turned on, null means off. Not there yet: six SLA hour columns (added in 12.10, T1) |
+| `ticket_setting` | One row per tenant: `default_group_id`, `default_lead_days` (7). No row means the defaults. `auto_create_from date` (12.8): the day the switch was turned on, null means off. Six SLA hour columns (12.10, T1): `respond_breakdown_hours`, `respond_planned_hours`, `respond_request_hours`, `fix_high_hours`, `fix_medium_hours`, `fix_low_hours`, saved by `save_ticket_sla` |
 
 - `private.match_ticket_rule(tenant, type, asset, obligation_type)` returns the first active match in `sort_order`, else the default. Category and location match their children too.
 - The default is the bottom row of the screen. It is a setting, so it cannot be deleted or reordered.
@@ -256,6 +276,12 @@ As built in 12.8 (migration `12_8_auto_tickets`, tests in `12_8_auto_tickets.tes
 - **System actions:** a system cancel has no `cancelled_by_user_id` and says why in the event (`reason`: `paused` or `removed`). A date that follows the service is an `edited` event with `from_due` and `to_due`.
 - **Alerts:** from 12.9 (§7). Until that is on staging, the switch stays off there.
 
+As built in 12.10:
+
+- **Order of a run:** tidy, members who left (L4), late to respond, late to fix, then open. Tidying comes first, so a paused or moved service makes no false alert. Opening comes last, so a backlog of new tickets cannot use up the time of the late steps.
+- **Locks:** the new steps lock only the ticket, with `skip locked`.
+- **Speed:** measured locally with 500 late tickets in each step: hand-overs 2 to 5.5 s, late to fix 2 to 3 s, tickets of people who left 3 to 4 s, and the alerts for the resulting 1,000 events 7.5 to 9 s. A run with nothing to do takes under 0.1 s. One job run stops after its 4 second budget (about 300 tickets here) and the next run, 5 minutes later, goes on.
+
 BL-1 (background jobs monitor) must cover this job too.
 
 ## 7. Alerts and email (12.9)
@@ -267,6 +293,8 @@ BL-1 (background jobs monitor) must cover this job too.
 | `ticket.refused` | Lead | Yes |
 | `ticket.backup` | Backup and lead | Yes |
 | `ticket.fix_missed` (12.10) | Lead and assignee | Yes |
+| `ticket.respond_missed` (12.10): nobody had it in time and no backup can take it | Lead | Yes |
+| `ticket.unassigned` (12.10): the person who had it left (L4) | Lead | Yes |
 | `ticket.done`, `ticket.cancelled` | Reporter, unless they did it | No |
 
 - The fan-out works out the recipients from the event's payload (group, assignee, reporter, actor), checks each with `user_can(..., 'ticket', 'view', asset)` and writes `notification` rows with domain `ticket`. The plan had the action do it; this way no action changes and no list of people sits in the outbox.
@@ -332,6 +360,7 @@ New domains, seeded as data: `ticket` (view, create, work, manage) and `ticket_c
 | Switch turned on with old overdue services | No tickets for them | 12.8 |
 | 500 tickets open at once for one lead | One email | 12.9 |
 | Backup refuses, or there is no backup | New, lead told, no loop | 12.10 |
+| The person who has it leaves the company | New in the same group, lead told, once | 12.10 |
 | Held over the fix target | Not late; the target moves by the time held | 12.10 |
 | Read-only tenant | No actions, no job work | all |
 

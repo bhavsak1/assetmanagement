@@ -7,7 +7,7 @@ import { showDate, showDateTime, useFmt } from './format'
 import { t } from './i18n'
 import { CompletionForm } from './Service'
 import { supabase } from './supabase'
-import { personName, Priority, ticketNo, TicketStatus } from './Tickets'
+import { personName, Priority, ticketNo, TicketStatus, timeSpan } from './Tickets'
 import { placeName, placeTitle } from './tree'
 import type { Database } from './types/database'
 
@@ -20,6 +20,7 @@ export type Ticket = Nullable<
   Fn['ticket_detail']['Returns'][number],
   'details' | 'asset_name' | 'tag' | 'location_id' | 'assignment_group_id' | 'group_name' | 'lead_name' | 'backup_name' | 'assignee_user_id'
   | 'assignee_name' | 'assignee_role' | 'reported_by_user_id' | 'reported_by_name' | 'obligation_name' | 'obligation_due_date'
+  | 'respond_by' | 'responded_at' | 'fix_by' | 'held_at' | 'finished_at'
 >
 export type Step = Nullable<Fn['ticket_timeline']['Returns'][number], 'actor_user_id' | 'actor_name' | 'note' | 'to_name'>
 type Line = Fn['asset_coverage']['Returns'][number]
@@ -93,6 +94,8 @@ export function stepText(s: Step, type: string, tenant?: Parameters<typeof showD
     // 12.8: what the job did, and why.
     : data.reason === 'paused' ? 'cancelledPaused'
     : data.reason === 'removed' ? 'cancelledRemoved'
+    // 12.10: the timer, not a refusal.
+    : data.reason === 'late' ? 'backupLate'
     : data.to_due ? 'dueMoved'
     : s.kind === 'reopened' && !s.actor_user_id ? 'reopenedAuto'
     : s.kind
@@ -115,7 +118,7 @@ export function stepText(s: Step, type: string, tenant?: Parameters<typeof showD
 export function TicketPage({ can }: { can: (domain: string, operation: string) => boolean }) {
   const { ticketId = '' } = useParams()
   const tenant = useFmt()
-  const [loaded, setLoaded] = useState<{ id: string; ticket?: Ticket; steps: Step[]; error: boolean }>()
+  const [loaded, setLoaded] = useState<{ id: string; ticket?: Ticket; steps: Step[]; error: boolean; at: number }>()
   const [version, setVersion] = useState(0)
   const [places, setPlaces] = useState<Place[]>([])
   const [cover, setCover] = useState<{ best?: Line; vendor?: string | null }>({})
@@ -128,7 +131,7 @@ export function TicketPage({ can }: { can: (domain: string, operation: string) =
   useEffect(() => {
     let live = true
     void Promise.all([supabase.rpc('ticket_detail', { p_ticket_id: ticketId }), supabase.rpc('ticket_timeline', { p_ticket_id: ticketId })]).then(
-      ([tk, tl]) => live && setLoaded({ id: ticketId, ticket: tk.data?.[0], steps: tl.data ?? [], error: !!(tk.error ?? tl.error) }),
+      ([tk, tl]) => live && setLoaded({ id: ticketId, ticket: tk.data?.[0], steps: tl.data ?? [], error: !!(tk.error ?? tl.error), at: Date.now() }),
     )
     return () => {
       live = false
@@ -235,10 +238,15 @@ export function TicketPage({ can }: { can: (domain: string, operation: string) =
         <Fact name={t.tickets.priority}>
           <Priority value={ticket.priority} />
         </Fact>
-        <Fact name={t.tickets.type}>{t.tickets.types[ticket.ticket_type as keyof typeof t.tickets.types] ?? ticket.ticket_type}</Fact>
         <Fact name={t.tickets.group}>{ticket.group_name ?? <span className="muted">{t.tickets.noGroup}</span>}</Fact>
         <Fact name={t.tickets.col.assignee}>
           {ticket.assignee_user_id ? withRole(assignee, ticket.assignee_role) : <span className="muted">{assignee}</span>}
+        </Fact>
+        <Fact name={d.sla.respondBy}>
+          <Target by={ticket.status === 'cancelled' ? null : ticket.respond_by} metAt={ticket.responded_at} now={loaded.at} />
+        </Fact>
+        <Fact name={d.sla.fixBy}>
+          <Target by={ticket.status === 'cancelled' ? null : ticket.fix_by} metAt={ticket.finished_at} heldAt={ticket.held_at} now={loaded.at} />
         </Fact>
       </dl>
       <div className="split">
@@ -261,6 +269,8 @@ export function TicketPage({ can }: { can: (domain: string, operation: string) =
             </dd>
             <dt>{d.location}</dt>
             <dd title={placeTitle(places, ticket.location_id)}>{placeName(places, ticket.location_id)}</dd>
+            <dt>{t.tickets.type}</dt>
+            <dd>{t.tickets.types[ticket.ticket_type as keyof typeof t.tickets.types] ?? ticket.ticket_type}</dd>
             {ticket.obligation_due_date && (
               <>
                 {ticket.obligation_name && (
@@ -360,6 +370,37 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
       <dt>{name}</dt>
       <dd>{children}</dd>
     </div>
+  )
+}
+
+// 12.10. One target: met or late once it is settled, else the time left or over. On hold stops the fix time.
+// Null: a cancelled ticket, or one from before the targets.
+function Target({ by, metAt, heldAt, now }: { by: string | null; metAt: string | null; heldAt?: string | null; now: number }) {
+  const tenant = useFmt()
+  const s = d.sla
+  if (!by) return <>—</>
+  const due = Date.parse(by)
+  const at = metAt ?? heldAt
+  const late = (at ? Date.parse(at) : now) > due
+  const lateTag = <span className="tag status error">{s.late}</span>
+  if (!metAt && heldAt)
+    return (
+      <>
+        {s.paused} {late && lateTag}
+      </>
+    )
+  const when = <span className="nowrap">{showDateTime(by, tenant)}</span>
+  if (metAt)
+    return (
+      <>
+        {when} {late ? lateTag : <span className="tag status ok">{s.met}</span>}
+      </>
+    )
+  const left = (late ? s.lateBy : s.in).replace('{time}', timeSpan(due - now, true))
+  return (
+    <>
+      {when} · <span className={late ? 'late nowrap' : 'nowrap'}>{left}</span>
+    </>
   )
 }
 
@@ -512,6 +553,7 @@ function TicketDialog(props: { action: Exclude<Action, 'finish'>; ticket: Ticket
                   </option>
                 ))}
               </select>
+              {ticket.ticket_type !== 'planned' && <span className="muted hint">{d.dialog.edit.priorityHint}</span>}
             </label>
           </>
         )}
