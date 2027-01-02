@@ -2182,3 +2182,83 @@ td.actions::after {
     justify-content: space-between;
   }
 }
+
+/* 12.12: photos on a ticket, and on Report a problem before it is sent. */
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photos li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.photos img,
+.photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.photo {
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: var(--color-track);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.photos .btn {
+  justify-content: center;
+  min-height: var(--touch-target);
+}
+
+.photo-note {
+  margin: 0;
+}
+
+.photo-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+/* A computer has no camera to open: the button would be a second file picker. */
+@media (hover: hover) and (pointer: fine) {
+  .take-photo {
+    display: none;
+  }
+}
+
+.photo-view {
+  width: auto;
+  max-width: min(960px, 100%);
+}
+
+.photo-view img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 180px);
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+@media (max-width: 767px) {
+  .photo-add .btn {
+    flex: 1;
+    justify-content: center;
+    min-height: var(--touch-target);
+  }
+}
