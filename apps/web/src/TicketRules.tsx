@@ -1,6 +1,7 @@
 // Story 12.7: the Ticket rules tab under Settings (docs/data-model-goal12.md §4.4). The database picks the group
 // when a ticket is raised; this screen only edits what it reads.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { AiMark, AiMarks, fill, hasAiAddon } from './AiDraft'
 import { useDialog } from './Dialog'
 import { showDate, useFmt } from './format'
 import { t } from './i18n'
@@ -13,7 +14,20 @@ type Node = { id: string; parent_id: string | null; name: string; on: boolean }
 type Group = Pick<Tables<'assignment_group'>, 'id' | 'name' | 'is_active'>
 type Data = { rules: Rule[]; groupId: string | null; days: number; autoFrom: string | null; groups: Group[]; categories: Node[]; locations: Node[]; failed: boolean }
 
+// 12.13: the answer of POST /ai/ticket-rule, a new rule to check. left_out: each part of the sentence that is not in it.
+type LeftOut = {
+  text: string
+  field?: keyof typeof formKey
+  options?: string[]
+  reason: 'none' | 'close' | 'several' | 'inactive' | 'bad_value' | 'planned_only' | 'unsupported' | 'other_rule'
+}
+type Draft = { ai_call_id: string; values: Partial<Record<keyof typeof formKey, string>>; names: Partial<Record<keyof typeof formKey, string>>; left_out: LeftOut[]; sentence: string }
+
 const r = t.settings.rules
+const formKey = {
+  ticket_type: 'type', category_id: 'category', location_id: 'location', criticality: 'criticality', obligation_type: 'service', assignment_group_id: 'group', lead_days: 'days',
+} as const
+const byFormKey = (x: Draft['values']) => Object.fromEntries(Object.entries(x).map(([k, v]) => [formKey[k as keyof typeof formKey], v]))
 const types = ['breakdown', 'planned', 'request'] as const
 const services = ['service', 'calibration', 'inspection', 'certificate'] as const
 const DEFAULT_DAYS = 7 // ticket_setting.default_lead_days, when the company has no row yet
@@ -69,6 +83,7 @@ function summary(x: Rule, d: Data): string {
 export function TicketRulesTab({ canManage }: { canManage: boolean }) {
   const [data, setData] = useState<Data>()
   const [selected, setSelected] = useState<string>() // a rule id, 'new' or 'default'
+  const [draft, setDraft] = useState<Draft>() // 12.13: what the open new rule was filled in from
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string>() // of the list: a move or a delete
   const [moved, setMoved] = useState('')
@@ -104,6 +119,7 @@ export function TicketRulesTab({ canManage }: { canManage: boolean }) {
   const d = data
   const select = (id?: string) => {
     setSelected(id)
+    setDraft(undefined)
     setSaved(false)
     setError(undefined)
   }
@@ -137,8 +153,18 @@ export function TicketRulesTab({ canManage }: { canManage: boolean }) {
   const onSaved = async (id: string) => {
     await reload()
     setSelected(id)
+    setDraft(undefined)
     setSaved(true)
     setError(undefined)
+  }
+  // The names in the answer are from now, so the lists must be too. Nothing is saved here.
+  const onDraft = async (x: Draft) => {
+    const now = await load()
+    if (now.failed) return false
+    setData(now)
+    select('new')
+    setDraft(x)
+    return true
   }
   const form = { data: d, saved, onEdit: () => setSaved(false), onClose: () => select(), onSaved }
   const edit = (id: string, label: string) => (
@@ -163,6 +189,7 @@ export function TicketRulesTab({ canManage }: { canManage: boolean }) {
     <div className="split">
       <div className="stack">
         <AutoTickets from={d.autoFrom} canManage={canManage} />
+        {canManage && <PlainRule onDraft={onDraft} />}
         <div className="page-head">
           <span className="muted">{r.intro}</span>
           <div className="spacer" />
@@ -258,7 +285,7 @@ export function TicketRulesTab({ canManage }: { canManage: boolean }) {
       {canManage && selected === 'default' && <DefaultForm {...form} />}
       {canManage && (selected === 'new' || index >= 0) && (
         // Remount on another rule only: after a save the form already holds the saved values.
-        <RuleForm key={selected} {...form} rule={d.rules[index]} no={index + 1} onDelete={remove} />
+        <RuleForm key={draft?.ai_call_id ?? selected} {...form} draft={draft} rule={d.rules[index]} no={index + 1} onDelete={remove} />
       )}
       {dialog}
     </div>
@@ -301,6 +328,71 @@ function AutoTickets({ from: loaded, canManage }: { from: string | null; canMana
       )}
     </section>
   )
+}
+
+// 12.13: a sentence to a filled-in new rule. Only with the AI add-on. If it fails, the sentence stays and the form by
+// hand works as always.
+function PlainRule({ onDraft }: { onDraft: (x: Draft) => Promise<boolean> }) {
+  const a = r.plain
+  const [on, setOn] = useState(false)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  useEffect(() => {
+    let live = true
+    void hasAiAddon().then((x) => live && setOn(x))
+    return () => {
+      live = false
+    }
+  }, [])
+  if (!on) return null
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const sentence = text.trim()
+    if (busy) return
+    if (!sentence) return setError(a.errors.bad_question)
+    setBusy(true)
+    setError(undefined)
+    const token = (await supabase.auth.getSession()).data.session?.access_token ?? ''
+    const res = await fetch(`${import.meta.env.VITE_API_URL}/ai/ticket-rule`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sentence }),
+    }).catch(() => null)
+    const body = ((await res?.json().catch(() => null)) ?? {}) as Omit<Draft, 'sentence'> & { error?: string }
+    const ok = res?.ok && (await onDraft({ ...body, sentence }))
+    if (!ok) setError((a.errors as Record<string, string>)[body.error ?? ''] ?? a.errors.failed)
+    setBusy(false)
+  }
+
+  return (
+    <form className="card plain-rule" aria-labelledby="plain-title" noValidate onSubmit={(e) => void submit(e)}>
+      <h2 id="plain-title">{a.title}</h2>
+      <label className="field">
+        {a.label}
+        <textarea name="sentence" rows={2} maxLength={500} value={text} aria-describedby="plain-hint" onChange={(e) => setText(e.target.value)} />
+        <span id="plain-hint" className="muted hint">
+          {a.hint}
+        </span>
+      </label>
+      {error && (
+        <p className="login-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="btn" type="submit" disabled={busy}>
+        {busy ? a.busy : a.fill}
+      </button>
+    </form>
+  )
+}
+
+function leftOutText(x: LeftOut): string {
+  const a = r.plain.leftOut
+  const label = { ticket_type: r.type, category_id: r.category, location_id: r.location, criticality: r.criticality, obligation_type: r.service, assignment_group_id: r.col.give, lead_days: r.days }
+  const text = x.reason === 'none' && x.field === 'assignment_group_id' ? a.noGroup : a[x.reason]
+  return fill(text, { field: x.field ? label[x.field] : '', text: x.text, options: x.options?.join(', ') ?? '' })
 }
 
 type FormProps = { data: Data; saved: boolean; onEdit: () => void; onClose: () => void; onSaved: (id: string) => Promise<void> }
@@ -363,7 +455,7 @@ const groupOptions = (groups: Group[], now: string) =>
 
 const wholeDays = (v: string) => /^\d{1,3}$/.test(v) && Number(v) <= 365
 
-function RuleForm({ data, rule, no, saved, onEdit, onClose, onSaved, onDelete }: FormProps & { rule?: Rule; no: number; onDelete: (rule: Rule) => Promise<void> }) {
+function RuleForm({ data, rule, draft, no, saved, onEdit, onClose, onSaved, onDelete }: FormProps & { rule?: Rule; draft?: Draft; no: number; onDelete: (rule: Rule) => Promise<void> }) {
   const [form, setForm] = useState({
     type: rule?.ticket_type ?? '',
     category: rule?.category_id ?? '',
@@ -373,19 +465,29 @@ function RuleForm({ data, rule, no, saved, onEdit, onClose, onSaved, onDelete }:
     group: rule?.assignment_group_id ?? '',
     days: rule?.lead_days?.toString() ?? '',
     on: rule?.is_active ?? true,
+    ...byFormKey(draft?.values ?? {}),
   })
+  // 12.13: the fields that still hold what AI filled in.
+  const [ai, setAi] = useState(() => new Set(Object.keys(byFormKey(draft?.values ?? {}))))
+  const { dialog, confirm } = useDialog()
   const [error, setError] = useState<string>()
   const [saving, setSaving] = useState(false)
   const edit = (change: Partial<typeof form>) => {
     setForm({ ...form, ...change })
+    setAi(new Set([...ai].filter((k) => !(k in change))))
     setError(undefined)
     onEdit()
   }
   const isPlanned = planned(form.type)
+  // A part that left a field empty is settled once the admin fills in that field.
+  const leftOut = (draft?.left_out ?? []).filter((x) => !x.field || !form[formKey[x.field]])
+  const notes = Object.fromEntries(Object.entries(byFormKey(draft?.names ?? {})).flatMap(([k, text]) => (ai.has(k) && text ? [[k, { text }]] : [])))
 
   async function submit() {
     if (!form.group) return setError(r.errors.noGroup)
     if (isPlanned && form.days && !wholeDays(form.days)) return setError(r.errors.days)
+    // Without a condition that was asked for, a rule takes more tickets than the admin meant.
+    if (leftOut.length && !(await confirm({ title: r.plain.confirm, body: leftOut.map(leftOutText).join(' '), ok: r.save }))) return
     setError(undefined)
     setSaving(true)
     const { data: id, error } = await supabase.rpc('save_ticket_rule', {
@@ -407,7 +509,9 @@ function RuleForm({ data, rule, no, saved, onEdit, onClose, onSaved, onDelete }:
 
   const select = (key: 'type' | 'category' | 'location' | 'criticality' | 'service', label: string, any: string, options: ReactNode) => (
     <label className="field">
-      {label}
+      <span>
+        {label} <AiMark name={key} />
+      </span>
       <select name={key} value={form[key]} onChange={(e) => edit({ [key]: e.target.value })}>
         <option value="">{any}</option>
         {options}
@@ -430,6 +534,7 @@ function RuleForm({ data, rule, no, saved, onEdit, onClose, onSaved, onDelete }:
   }
 
   return (
+    <AiMarks value={{ keys: ai, notes }}>
     <FormCard
       title={rule ? r.rule.replace('{n}', String(no)) : r.add}
       save={r.save}
@@ -440,6 +545,18 @@ function RuleForm({ data, rule, no, saved, onEdit, onClose, onSaved, onDelete }:
       onClose={onClose}
       onDelete={rule && (() => void onDelete(rule))}
     >
+      {draft && <p className="muted hint">{fill(r.plain.filled, { text: draft.sentence })}</p>}
+      {leftOut.length > 0 && (
+        <div className="left-out" role="alert">
+          <strong>{r.plain.leftOutTitle}</strong>
+          <ul>
+            {leftOut.map((x) => (
+              <li key={[x.reason, x.field, x.text].join()}>{leftOutText(x)}</li>
+            ))}
+          </ul>
+          {r.plain.leftOutHint}
+        </div>
+      )}
       {select('type', r.type, r.any, types.map((x) => <option key={x} value={x}>{t.tickets.types[x]}</option>))}
       {select('category', r.category, r.anyCategory, tree(data.categories, form.category))}
       {select('location', r.location, r.anyLocation, tree(data.locations, form.location))}
@@ -448,7 +565,9 @@ function RuleForm({ data, rule, no, saved, onEdit, onClose, onSaved, onDelete }:
         {isPlanned && select('service', r.service, r.any, services.map((x) => <option key={x} value={x}>{t.obligations.types[x]}</option>))}
       </div>
       <label className="field">
-        {r.col.give}
+        <span>
+          {r.col.give} <AiMark name="group" />
+        </span>
         <select name="group" value={form.group} required onChange={(e) => edit({ group: e.target.value })}>
           {!form.group && <option value="">{r.chooseGroup}</option>}
           {groupOptions(data.groups, form.group)}
@@ -456,7 +575,9 @@ function RuleForm({ data, rule, no, saved, onEdit, onClose, onSaved, onDelete }:
       </label>
       {isPlanned && (
         <label className="field">
-          {r.days}
+          <span>
+            {r.days} <AiMark name="days" />
+          </span>
           <input name="days" type="number" min={0} max={365} step={1} inputMode="numeric" value={form.days} aria-describedby="rule-days-hint" onChange={(e) => edit({ days: e.target.value })} />
           <span id="rule-days-hint" className="muted hint">
             {r.daysHint.replace('{n}', String(data.days))}
@@ -469,6 +590,8 @@ function RuleForm({ data, rule, no, saved, onEdit, onClose, onSaved, onDelete }:
       </label>
       {isPlanned && <ServiceCount category={form.category} location={form.location} criticality={form.criticality} service={form.service} />}
     </FormCard>
+    {dialog}
+    </AiMarks>
   )
 }
 

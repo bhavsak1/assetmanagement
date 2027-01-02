@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
+import { hasAiAddon } from './AiDraft'
 import { AssetDetailPage } from './AssetDetail'
 import { AssetFormPage } from './AssetForm'
 import { AssetLabelPage, ScanPage } from './AssetLabel'
@@ -68,20 +69,6 @@ async function loadCompanies(userId: string): Promise<Company[]> {
 async function openCompany(id: string): Promise<boolean> {
   const { error } = await supabase.rpc('select_tenant', { p_tenant_id: id })
   return !error && !(await supabase.auth.refreshSession()).error
-}
-
-// The AI add-on is a live tenant_entitlement row (OQ-30). RLS shows only the active tenant's rows.
-async function hasAiAddon(): Promise<boolean> {
-  const now = new Date().toISOString()
-  const { data } = await supabase
-    .from('tenant_entitlement')
-    .select('id')
-    .eq('feature_code', 'ai_addon')
-    .is('deleted_at', null)
-    .lte('valid_from', now)
-    .or(`valid_to.is.null,valid_to.gt.${now}`)
-    .limit(1)
-  return !!data?.length
 }
 
 // Sidebar groups and order follow docs/assetly-screens.html. Each item's route is /<key>.

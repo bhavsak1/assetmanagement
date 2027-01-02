@@ -17,7 +17,7 @@ vi.mock('./supabase', () => {
   const chain = (table: string) => {
     const q: Record<string, unknown> = {}
     let updated = false
-    for (const m of ['select', 'eq', 'is', 'order']) q[m] = () => q
+    for (const m of ['select', 'eq', 'is', 'order', 'lte', 'or', 'limit']) q[m] = () => q
     q.update = (v: unknown) => {
       db.updates.push(v)
       updated = true
@@ -31,7 +31,8 @@ vi.mock('./supabase', () => {
     db.rpc.push({ fn, args })
     return Promise.resolve(db.answers[fn] ?? { data: null, error: null })
   }
-  return { supabase: { from: chain, rpc } }
+  const auth = { getSession: () => Promise.resolve({ data: { session: { access_token: 'tok' } } }) }
+  return { supabase: { from: chain, rpc, auth } }
 })
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -71,6 +72,7 @@ afterEach(() => {
   act(() => root.unmount())
   container.remove()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 // As a Planner or Plant Manager without tenant settings; the second tab is the rules.
@@ -265,4 +267,117 @@ test('the switch is already on: who may only look reads it, without the switch',
   expect(container.querySelector('[role=switch]')).toBeNull()
   expect(container.querySelector('#auto-hint')!.textContent).toContain('On since 2026-12-30')
   expect(container.textContent).toContain(r.plannedHint)
+})
+
+// ---- 12.13: a rule in plain English
+const p = r.plain
+const box = () => container.querySelector<HTMLTextAreaElement>('textarea[name=sentence]')
+const addOn = () => (db.tables.tenant_entitlement = [{ id: 'e1' }])
+const reply = (status: number, body: unknown) => {
+  const fetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status })))
+  vi.stubGlobal('fetch', fetch)
+  return fetch
+}
+const fillIn = async (text: string) => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box(), text)
+    box()!.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await press(p.fill)
+}
+const marked = () => [...container.querySelectorAll('.rule-form label.field')].filter((l) => l.querySelector('.tag')?.textContent === t.aiDraft.tag).map((l) => l.querySelector<HTMLInputElement>('select, input')!.name)
+const leftOut = () => [...container.querySelectorAll('.left-out li')].map((li) => li.textContent)
+const SENTENCE = 'For compressors in Pune, open a ticket 10 days before and give it to Pune mechanical'
+
+test('plain English: only with the add-on and the right to change rules', async () => {
+  await render()
+  expect(box()).toBeNull()
+  addOn()
+  act(() => root.unmount())
+  root = createRoot(container)
+  await render(false)
+  expect(box()).toBeNull()
+})
+
+test('plain English, review point: the form is filled in and marked, and only Save rule saves', async () => {
+  addOn()
+  const fetch = reply(200, {
+    ai_call_id: 'c1', values: { ticket_type: 'planned', category_id: 'comp', location_id: 'pune', assignment_group_id: 'g1', lead_days: '10' },
+    names: { category_id: 'compressors', location_id: 'Pune', assignment_group_id: 'Pune mechanical' }, left_out: [],
+  })
+  await render()
+  await fillIn(SENTENCE)
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('/ai/ticket-rule'), expect.objectContaining({ body: JSON.stringify({ sentence: SENTENCE }) }))
+  expect(container.querySelector('#rule-title')!.textContent).toBe(r.add)
+  expect(['type', 'category', 'location', 'criticality', 'service', 'group', 'days'].map((k) => field(k)!.value)).toEqual(['planned', 'comp', 'pune', '', '', 'g1', '10'])
+  expect(marked()).toEqual(['type', 'category', 'location', 'group', 'days'])
+  expect(container.querySelector('.rule-form')!.textContent).toContain('From “compressors”')
+  expect(container.querySelector('.rule-form')!.textContent).toContain(SENTENCE)
+  expect(leftOut()).toEqual([])
+  expect(calls('save_ticket_rule')).toEqual([])
+  // Every field stays editable, and an edited one is no longer AI's.
+  await set('days', '5')
+  expect(marked()).not.toContain('days')
+  await save()
+  expect(document.querySelector('[role=dialog]')).toBeNull()
+  expect(calls('save_ticket_rule')).toEqual([
+    { p_id: undefined, p_assignment_group_id: 'g1', p_is_active: true, p_ticket_type: 'planned', p_category_id: 'comp', p_location_id: 'pune', p_criticality: undefined, p_obligation_type: undefined, p_lead_days: 5 },
+  ])
+  expect(container.querySelector('.save-ok')).not.toBeNull()
+  expect(marked()).toEqual([])
+})
+
+test('plain English: what was left out is listed, and saving without it is asked', async () => {
+  addOn()
+  reply(200, {
+    ai_call_id: 'c2', values: { category_id: 'comp' }, names: { category_id: 'compressors' },
+    left_out: [
+      { field: 'location_id', text: 'Plant 3', reason: 'close', options: ['Plant 1'] },
+      { text: 'give it to the night shift', reason: 'unsupported' },
+    ],
+  })
+  await render()
+  await fillIn('For compressors in Plant 3, give it to the night shift')
+  expect(leftOut()).toEqual(['Location: nothing is called “Plant 3”. Closest: Plant 1.', 'Not supported: “give it to the night shift”.'])
+  await save()
+  expect([...container.querySelectorAll('.rule-form .login-error')].map((x) => x.textContent)).toEqual([r.errors.noGroup])
+  await set('group', 'g1')
+  await save()
+  expect(document.querySelector('[role=dialog]')!.textContent).toContain('Plant 3')
+  await press(t.dialog.cancel)
+  expect(calls('save_ticket_rule')).toEqual([])
+  // Picking a place settles that part; the unsupported one stays.
+  await set('location', 'pune')
+  expect(leftOut()).toEqual(['Not supported: “give it to the night shift”.'])
+  await save()
+  await act(async () => document.querySelector<HTMLButtonElement>('[role=dialog] [type=submit]')!.click())
+  expect(calls('save_ticket_rule')).toHaveLength(1)
+  // A new rule by hand starts empty.
+  await press(r.add)
+  expect([marked(), leftOut(), field('category')!.value]).toEqual([[], [], ''])
+})
+
+test('plain English: a failure keeps the sentence, and the form by hand still works', async () => {
+  addOn()
+  await render()
+  const error = () => container.querySelector('form[aria-labelledby=plain-title] [role=alert]')?.textContent
+  await press(p.fill)
+  expect(error()).toBe(p.errors.bad_question)
+  for (const [status, code, text] of [
+    [503, 'ai_off', p.errors.ai_off], [403, 'ai_not_licensed', p.errors.ai_not_licensed], [429, 'ai_cap_reached', p.errors.ai_cap_reached],
+    [502, 'ai_failed', p.errors.ai_failed], [404, 'Not Found', p.errors.failed],
+  ] as const) {
+    reply(status, { error: code })
+    await fillIn(SENTENCE)
+    expect(error()).toBe(text)
+  }
+  vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('offline'))))
+  await fillIn(SENTENCE)
+  expect(error()).toBe(p.errors.failed)
+  expect(box()!.value).toBe(SENTENCE)
+  expect(container.querySelector('.rule-form')).toBeNull()
+  await press(r.add)
+  await set('group', 'g1')
+  await save()
+  expect(calls('save_ticket_rule')).toHaveLength(1)
 })

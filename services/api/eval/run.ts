@@ -12,8 +12,10 @@ import { ASK_SCHEMA, askInput, askSystem, shape, type AskOutput } from '../src/a
 import { buildCatalog, publicCatalog } from '../src/insights.ts';
 import { assistInput, assistSchema, assistShape, assistSystem, offer, type AssistOutput } from '../src/assist.ts';
 
+import { RULE_SCHEMA, RULE_SYSTEM, ruleInput, ruleShape, type RuleOutput } from '../src/ticket-rule.ts';
+
 type Case = { name: string; feature: Feature; system: string; input: string; schema: Record<string, unknown>; expect: unknown;
-  question?: string; message?: string };
+  question?: string; message?: string; sentence?: string };
 // insights (10.7): a case holds only the question; the prompt is the route's, over a catalog with every view domain.
 const EVAL_RIGHTS = ['asset_core', 'asset_financials', 'category_config', 'location_hierarchy', 'vendor_core',
   'coverage_contract', 'coverage_values', 'obligation', 'service_record', 'service_values'].map((d) => `${d}.view`);
@@ -28,7 +30,9 @@ const only = process.argv[2];
 const cases: Case[] = readdirSync(dir).filter((f) => f.endsWith('.json'))
   .flatMap((f) => JSON.parse(readFileSync(new URL(f, dir), 'utf8')) as Case[])
   .filter((c) => !only || c.feature === only)
-  .map((c) => (c.message !== undefined
+  .map((c) => (c.sentence !== undefined
+    ? { ...c, system: RULE_SYSTEM, input: ruleInput(c.sentence), schema: RULE_SCHEMA, expect: ruleShape(c.expect as RuleOutput) }
+    : c.message !== undefined
     ? { ...c, system: assistSys, input: assistInput(c.message), schema: assistSchema(assistOffer), expect: assistShape(c.expect as AssistOutput, searchShape) }
     : c.question === undefined ? c : { ...c, system: insightsSystem, input: askInput(c.question), schema: ASK_SCHEMA,
       expect: (c.expect as { cannot_answer?: true }).cannot_answer ? c.expect : shape({ query: c.expect }) }));
@@ -41,9 +45,11 @@ const ajv = new Ajv({ strict: false });
 // import_values (10.4): expect is { value: candidate index } for every value that should get a pick.
 // insights (10.7): expect is shape() of the right answer (subject, filters by field, group_by, measures).
 // assist (10.9): expect is the intent, the asset text and the values by field (assistShape); a search as 10.7.
+// ticket_rule (12.13): expect is every field of the rule, and whether something is listed as unsupported or for another rule.
 function asShown(c: Case, out: unknown): unknown {
   if (c.feature === 'insights') return shape(out as AskOutput);
   if (c.feature === 'assist') return assistShape(out as AssistOutput, searchShape);
+  if (c.feature === 'ticket_rule') return ruleShape(out as RuleOutput);
   if (c.feature === 'import_values') {
     const { values } = JSON.parse(c.input) as { values: { field: 'vendor'; text: string; candidates: { candidate: number; name: string }[] }[] };
     const ask = values.map((v) => ({ column: v.field, raw: v.text, candidates: v.candidates.map((x) => ({ id: String(x.candidate), label: x.name })) }));

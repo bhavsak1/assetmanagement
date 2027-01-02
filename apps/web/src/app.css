@@ -2040,6 +2040,30 @@ td.actions::after {
   justify-content: flex-end;
 }
 
+/* 12.13: the plain-English box, and where a filled-in value came from. */
+.plain-rule .btn {
+  margin-top: var(--space-4);
+}
+
+.rule-form .tag + .hint {
+  margin-left: var(--space-2);
+}
+
+/* 12.13: the parts of the sentence that are not in the form. */
+.left-out {
+  margin: var(--space-4) 0;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--tag-warn-bg);
+  color: var(--tag-warn-text);
+  overflow-wrap: anywhere;
+}
+
+.left-out ul {
+  margin: var(--space-2) 0;
+  padding-left: 18px;
+}
+
 .cell-label {
   display: none;
 }

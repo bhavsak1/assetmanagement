@@ -77,7 +77,7 @@ callModel({ claims, feature, system, input, schema, model }) -> { output, ai_cal
 - Only `ai.ts` imports a model SDK (an ESLint `no-restricted-imports` rule enforces it). Every feature calls
   `callModel`; none calls a provider.
 - `feature` is one of `import_map`, `import_values`, `insights`, `assist` (10.1 adds `check`, the `POST /ai/check`
-  probe for `ai_usage.view`) (data, a text column; new features add a
+  probe for `ai_usage.view`, 12.13 adds `ticket_rule`) (data, a text column; new features add a
   value, not a code path in SQL).
 - `schema` is a JSON Schema. The provider is asked for structured output (`output_config.format`), and the answer is
   checked again with Ajv. A failing answer is an error, never "best effort".

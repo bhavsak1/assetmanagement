@@ -6,7 +6,7 @@ import { AnthropicVertex } from '@anthropic-ai/vertex-sdk';
 import { Ajv } from 'ajv';
 import type { Claims, createDb } from './db.ts';
 
-export type Feature = 'import_map' | 'import_values' | 'insights' | 'assist' | 'check';
+export type Feature = 'import_map' | 'import_values' | 'insights' | 'assist' | 'check' | 'ticket_rule';
 // Stable codes for the web app (i18n). Every one leaves the manual path open.
 export type AiCode = 'ai_off' | 'ai_not_licensed' | 'ai_no_right' | 'ai_cap_reached' | 'ai_rate_limited' | 'ai_failed';
 const REFUSALS = new Set(['ai_not_licensed', 'ai_no_right', 'ai_cap_reached', 'ai_rate_limited']);
@@ -23,7 +23,7 @@ export class AiError extends Error {
 // same number as micro-USD per token (claude-api reference, cached 6 Oct 2026; prompts up to 100K tokens).
 export const MODEL: Record<Feature, string> = {
   import_map: 'claude-haiku-5-5', import_values: 'claude-haiku-5-5', insights: 'claude-haiku-5-5',
-  assist: 'claude-haiku-5-5', check: 'claude-haiku-5-5',
+  assist: 'claude-haiku-5-5', check: 'claude-haiku-5-5', ticket_rule: 'claude-haiku-5-5',
 };
 const PRICE: Record<string, { in: number; out: number; cacheRead: number }> = {
   'claude-haiku-5-5': { in: 0.10, out: 0.50, cacheRead: 0.01 },

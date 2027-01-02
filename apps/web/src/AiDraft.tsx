@@ -9,6 +9,20 @@ import { supabase } from './supabase'
 
 const c = t.aiDraft
 
+// The AI add-on is a live tenant_entitlement row (OQ-30). RLS shows only the active tenant's rows.
+export async function hasAiAddon(): Promise<boolean> {
+  const now = new Date().toISOString()
+  const { data } = await supabase
+    .from('tenant_entitlement')
+    .select('id')
+    .eq('feature_code', 'ai_addon')
+    .is('deleted_at', null)
+    .lte('valid_from', now)
+    .or(`valid_to.is.null,valid_to.gt.${now}`)
+    .limit(1)
+  return !!data?.length
+}
+
 export type Option = { id: string; label: string }
 export type Note = { text: string; options?: string[] }
 export type Draft = {
