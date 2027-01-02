@@ -1,6 +1,6 @@
 # Goal 12 design: tickets (stories 12.0 to 12.14)
 
-**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.12 (status in `stories-tracker.md`). This is the first Phase 2 goal.
+**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.14 (status in `stories-tracker.md`). This is the first Phase 2 goal.
 
 **Goal:** a ServiceNow-like ticket system tied to assets. A service close to its due date opens one ticket in the right group. The lead gives it to an engineer, the engineer finishes it on a phone, and the service history and next due date update once. Breakdowns and requests follow the same path.
 
@@ -128,6 +128,16 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L82 | 12.13 | Shifts and free people | The model is told to list them as not supported, even when a group has such a name. The admin can pick that group in the form |
 | L83 | 12.13 | Saving while parts are left out | Allowed after a question that lists the parts, because the rule may take more tickets than the admin asked for |
 | L84 | 12.13 | Where the new rule goes | Last, just above the default, as with New rule (L29) |
+| L85 | 12.14 | Automatic tickets in the demo | Off. Switched on, the next job opens 7 tickets and sends 7 alerts and 2 emails. The admin can switch it on live in front of a customer |
+| L86 | 12.14 | Do the demo tickets alert or email anyone | No. They are written as history, without the alert events, and their late marks are already set, so the SLA job leaves them alone too |
+| L87 | 12.14 | The service and cover alerts of a new copy | Silenced as well, so Alerts start empty. Before, a run gave about 89 alerts to each of admin, manager and planner, and 3 summary emails |
+| L88 | 12.14 | The AI add-on after a re-run | Not in the script, because it can cost money (up to $5 a month, the default limit). It is added by hand with the line in the README |
+| L89 | 12.14 | Planned work on the Pune compressors | No rule takes it, so it goes to the default group. The 12.13 sentence then changes something a customer can see |
+| L90 | 12.14 | A demo user is missing | Another demo user who may work on tickets takes the place, and the admin leads. With nobody who may, no tickets are made and a NOTICE says so |
+| L91 | 12.14 | The vendor contact of Shree Ganesh Engineering Works | Moved to `works@sgew.example`. It was on `example.com`; now every demo contact is on `.example`, which nobody can own |
+| L92 | 12.14 | Photos, vendor emails and AI use in the demo tickets | None. A timeline line with no photo or email behind it would be false |
+
+L85 to L92: used in 12.14, **to be confirmed by the owner**.
 
 L76 to L84: used in 12.13, **to be confirmed by the owner**.
 
@@ -464,6 +474,8 @@ Order and review points are in `stories-tracker.md`, Goal 12. This table says wh
 | 12.14 | Tickets in `scripts/demo-tenant.sql` | Re-run makes no doubles |
 
 A raised ticket that fits no rule, in a company with no default group, has no group until someone moves it. Until 12.9, nobody is alerted. So auto-create stays off on staging until 12.9 is in.
+
+**As built (12.14):** `scripts/demo-tenant.sql` adds the groups, rules, `ticket_setting` row and 18 tickets straight into the tables, as postgres, because the actions stamp "now" and a demo needs a past. Each ticket's timeline is the source: its status, people and times are worked out from it. Query 6 of `scripts/demo-tenant-check.sql` must return no row; it compares tickets with their timelines, service records and counter.
 
 ## 13. Not in Goal 12
 
