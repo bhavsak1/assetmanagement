@@ -9,6 +9,9 @@ import { ReportProblemPage } from './ReportProblem'
 const db = vi.hoisted(() => ({
   results: {} as Record<string, unknown>,
   rpc: [] as { fn: string; args: Record<string, unknown> }[],
+  // 12.12, in order: 'file <path>' and 'row <ticket>'.
+  photos: [] as string[],
+  rowErrors: [] as unknown[],
 }))
 
 // Chain mock: 'ticket' is asked twice, for the open tickets (with .in) and for the number of the new one.
@@ -21,6 +24,10 @@ vi.mock('./supabase', () => {
       key = 'open'
       return q
     }
+    q.insert = (row: { ticket_id: string }) => {
+      db.photos.push(`row ${row.ticket_id}`)
+      return Promise.resolve({ error: db.rowErrors.shift() ?? null })
+    }
     q.then = (resolve: (v: unknown) => void) => Promise.resolve(db.results[key] ?? { data: [], count: 0, error: null }).then(resolve)
     return q
   }
@@ -29,7 +36,11 @@ vi.mock('./supabase', () => {
     const r = db.results[fn]
     return Promise.resolve(typeof r === 'function' ? (r as (a: unknown) => unknown)(args) : (r ?? { data: null, error: null }))
   }
-  return { supabase: { from: chain, rpc } }
+  const upload = (path: string) => {
+    db.photos.push(`file ${path.split('/').slice(0, 3).join('/')}`)
+    return Promise.resolve({ error: null })
+  }
+  return { supabase: { from: chain, rpc, storage: { from: () => ({ upload }) } } }
 })
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -51,6 +62,14 @@ beforeEach(() => {
   document.body.append(container)
   root = createRoot(container)
   db.rpc = []
+  db.photos = []
+  db.rowErrors = []
+  // jsdom decodes no image and has no canvas; Photos.test.tsx tests the shrinking.
+  URL.createObjectURL = () => 'blob:x'
+  URL.revokeObjectURL = () => {}
+  HTMLImageElement.prototype.decode = () => Promise.resolve()
+  HTMLCanvasElement.prototype.getContext = (() => ({ fillRect() {}, drawImage() {} })) as never
+  HTMLCanvasElement.prototype.toBlob = (done) => done(new Blob(['x'], { type: 'image/jpeg' }))
   db.results = {
     asset_view: { data: [asset], error: null },
     location: { data: [{ id: 'l1', parent_id: null, name: 'Pune' }, { id: 'l2', parent_id: 'l1', name: 'Plant 1' }], error: null },
@@ -69,7 +88,7 @@ const render = (canReport = true) =>
     root.render(
       <MemoryRouter initialEntries={['/assets/a1/report']}>
         <Routes>
-          <Route path="/assets/:assetId/report" element={<ReportProblemPage canReport={canReport} />} />
+          <Route path="/assets/:assetId/report" element={<ReportProblemPage tenantId="tn1" canReport={canReport} />} />
         </Routes>
       </MemoryRouter>,
     ),
@@ -244,4 +263,55 @@ test('the address typed by hand: no right, a disposed asset, or no such asset gi
     expect(container.textContent).toContain(text)
     expect(container.querySelector('form')).toBeNull()
   }
+})
+
+const pickPhotos = (...names: string[]) =>
+  act(async () => {
+    const input = container.querySelector<HTMLInputElement>('input[multiple]')!
+    Object.defineProperty(input, 'files', { value: names.map((n) => new File(['photo'], n, { type: 'image/jpeg' })), configurable: true })
+    Object.defineProperty(input, 'value', { value: '', writable: true, configurable: true })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await new Promise((done) => setTimeout(done, 20))
+  })
+const pressText = (text: string) => act(async () => [...container.querySelectorAll('button')].find((b) => b.textContent === text)!.click())
+
+test('photos: previews and remove before sending; the ticket first, then each photo', async () => {
+  await render()
+  await fill('title', 'Loud noise')
+  await pickPhotos('a.jpg', 'b.jpg', 'c.jpg')
+  expect([...container.querySelectorAll<HTMLImageElement>('.photos img')].map((i) => i.alt)).toEqual(['Photo 1 of 3', 'Photo 2 of 3', 'Photo 3 of 3'])
+  await pressText(t.photos.remove)
+  expect(container.querySelectorAll('.photos img')).toHaveLength(2)
+  expect(db.photos).toEqual([])
+  await send()
+  expect(raised()).toHaveLength(1)
+  expect(db.photos).toEqual(['file tn1/ticket/t132', 'row t132', 'file tn1/ticket/t132', 'row t132'])
+  expect(container.querySelector('h1')!.textContent).toBe('Sent as T-132')
+  expect(container.textContent).toContain(r.photosSent)
+})
+
+test('a photo that fails: the ticket stays, and only that photo is tried again', async () => {
+  db.rowErrors = [null, { message: 'Failed to fetch' }]
+  await render()
+  await fill('title', 'Loud noise')
+  await pickPhotos('a.jpg', 'b.jpg')
+  await send()
+  expect(container.querySelector('h1')!.textContent).toBe('Sent as T-132')
+  expect(alertText()).toBe(r.photosFailed)
+  await pressText(t.photos.retry)
+  expect(raised()).toHaveLength(1)
+  expect(db.photos.filter((p) => p.startsWith('row'))).toHaveLength(3)
+  expect(alertText()).toBeUndefined()
+  expect(container.textContent).toContain(r.photosSent)
+})
+
+test('a report that fails keeps its photos, and sends none', async () => {
+  db.results.raise_ticket = { data: null, error: { message: 'Failed to fetch' } }
+  await render()
+  await fill('title', 'Loud noise')
+  await pickPhotos('a.jpg')
+  await send()
+  expect(alertText()).toBe(r.failed)
+  expect(db.photos).toEqual([])
+  expect(container.querySelectorAll('.photos img')).toHaveLength(1)
 })

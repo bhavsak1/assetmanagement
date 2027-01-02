@@ -1,6 +1,6 @@
 # Goal 12 design: tickets (stories 12.0 to 12.14)
 
-**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.11 (status in `stories-tracker.md`). This is the first Phase 2 goal.
+**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.12 (status in `stories-tracker.md`). This is the first Phase 2 goal.
 
 **Goal:** a ServiceNow-like ticket system tied to assets. A service close to its due date opens one ticket in the right group. The lead gives it to an engineer, the engineer finishes it on a phone, and the service history and next due date update once. Breakdowns and requests follow the same path.
 
@@ -108,6 +108,19 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L62 | 12.11 | The first vendor by T7 has no contact with an email | It stays picked, with a message. The sender picks another vendor. The vendor's own general email address is not used |
 | L63 | 12.11 | Vendors with special cases | An inactive vendor with active cover can be emailed. A vendor with two covers is listed once, with its best one. The last day of a cover counts as covered |
 | L64 | 12.11 | Addresses with letters outside ASCII | Not offered as a contact |
+| L65 | 12.12 | How many photos on one ticket | 10. Removed photos do not count |
+| L66 | 12.12 | Size and format | The page turns every photo into a JPEG, longest side 1600 px, about 0.4 MB. The database refuses anything that is not labelled JPEG or is over 1 MB. The original is not kept |
+| L67 | 12.12 | Who removes a photo | The person who added it, while they may still comment, and whoever can assign the ticket. It cannot be put back |
+| L68 | 12.12 | Who adds a photo, and when | Whoever may comment on the ticket, so also on a finished or cancelled one |
+| L69 | 12.12 | Timeline and alerts | One line, "added photos" or "removed photos". Photos one person adds within 10 minutes share a line. No alert and no email |
+| L70 | 12.12 | The file of a removed photo | Nobody can open it, but it stays in storage and uses space. So does a file whose row was refused. A clean-up job is later |
+| L71 | 12.12 | How the page opens a photo | With the login, not with a link, so no link is made that somebody could pass on. The browser asks again each time and downloads an unchanged photo only once |
+| L72 | 12.12 | A photo the browser cannot read (HEIC on some devices) | A message that names the file. The original is not uploaded |
+| L73 | 12.12 | Camera and gallery | Two buttons on a phone, because the gallery picker of newer Android phones has no camera. A computer shows only "Choose photos" |
+| L74 | 12.12 | Small pictures | The same file as the full photo, loaded only when it comes into view. A separate small copy would double the files |
+| L75 | 12.12 | Is the content of the file checked | No, only its label and size. Postgres cannot read the file. It is always served as a picture, so a browser does not run it |
+
+L65 to L75: used in 12.12, **to be confirmed by the owner**.
 
 L5 and L53 to L64: **confirmed by the owner, 2 Jan 2027**.
 
@@ -251,9 +264,21 @@ As built in 12.7 (migrations `12_7_ticket_rule` and `12_7_raise_by_rule`, tests 
 
 ### 4.5 Later tables
 
-- `ticket_attachment` (12.12): a copy of `service_record_attachment` with `ticket_id`.
+- `ticket_attachment` (12.12): a copy of `service_record_attachment` with `ticket_id`. Details below.
 - `private.ticket_email` (12.9): the queue, with the same claim, retry and backoff as `notification_email`. RLS on, no policies.
 - `private.vendor_email` (12.11): one row per email to a vendor (§8). RLS on, no policies.
+
+As built in 12.12 (migration `12_12_ticket_photos`, `apps/web/src/Photos.tsx`, tests in `12_12_ticket_photos.test.sql`, `services/api/test/ticket-photos.test.ts` and `Photos.test.tsx`):
+
+- **Same bucket, same rules:** the private `attachments` bucket of 3.6, path `<tenant>/ticket/<ticket>/<photo>`. `private.can_upload_attachment` and the read policy `attachments_select` have a third branch. The asset and service record branches are unchanged. There is still no update or delete policy on stored files.
+- **Order:** the file goes up first, then its row. A file without a row cannot be opened. The row's trigger takes the type and size from the stored file, not from the browser, and the file must be the caller's own.
+- **Add:** `private.can_add_ticket_photo` (may comment, and fewer than 10), asked by the upload and by the row. The row's trigger locks the ticket, so two uploads at once cannot pass the limit. `private.ticket_photos_full` is the one place with the number.
+- **Open:** whoever may see the ticket, by the row's own RLS (tenant, `ticket.view`, scope of the asset).
+- **Remove:** `private.can_remove_ticket_photo` (L67). A removal sets `deleted_at`. The file can then no longer be opened and no new link can be made. A link made before the removal works until it runs out.
+- **Links:** the page makes none (L71). A user who may open a photo can ask the Storage API for a link and choose how long it works. This is the same for asset and service files.
+- **Timeline:** `photo_added` and `photo_removed` in `ticket_event`. `fan_out_events` does not name them, so nobody is alerted.
+- **Shrinking in the browser:** drawing the photo again turns it upright and leaves out the hidden data (place, camera). A test photo of 6.2 MB became 0.34 MB.
+- **Report a problem:** the ticket is made first, then the photos go up. If a photo fails, the ticket stands and the page offers "Try again", which makes no second ticket and no second photo.
 
 ## 5. Finishing a ticket (12.6)
 

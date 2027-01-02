@@ -1387,6 +1387,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ticket_attachment": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"deleted_at": string | null,"file_name": string,"id": string,"mime_type": string,"object_path": string | null,"size_bytes": number,"tenant_id": string,"ticket_id": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"file_name": string,"id"?: string,"mime_type": string,"object_path"?: never,"size_bytes": number,"tenant_id": string,"ticket_id": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"file_name"?: string,"id"?: string,"mime_type"?: string,"object_path"?: never,"size_bytes"?: number,"tenant_id"?: string,"ticket_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ticket_attachment_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "user_profile"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ticket_attachment_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenant"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ticket_attachment_tenant_id_ticket_id_fkey"
+      columns: ["tenant_id","ticket_id"]
+isOneToOne: false
+      referencedRelation: "ticket"
+      referencedColumns: ["tenant_id","id"]
+    },{
+      foreignKeyName: "ticket_attachment_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "user_profile"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ticket_event": {
                   Row: {
                     "actor_user_id": string | null,"asset_id": string,"created_at": string,"data": NonNullable<Json>,"id": string,"kind": string,"note": string | null,"tenant_id": string,"ticket_id": string
@@ -2214,6 +2252,11 @@ isOneToOne: false
 "ticket_assignees":
 { Args: { "p_ticket_id": string }; Returns: {
               "display_name": string,"role": string,"user_id": string
+            }[]
+                           },
+"ticket_attachments":
+{ Args: { "p_ticket_id": string }; Returns: {
+              "can_remove": boolean,"created_at": string,"file_name": string,"id": string,"object_path": string,"uploaded_by": string
             }[]
                            },
 "ticket_counts":

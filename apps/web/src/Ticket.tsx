@@ -5,6 +5,7 @@ import { bestLine } from './Coverage'
 import { Overlay } from './Dialog'
 import { showDate, showDateTime, useFmt } from './format'
 import { t } from './i18n'
+import { TicketPhotos } from './Photos'
 import { CompletionForm } from './Service'
 import { supabase } from './supabase'
 import { personName, Priority, ticketNo, TicketStatus, timeSpan } from './Tickets'
@@ -119,7 +120,7 @@ export function stepText(s: Step, type: string, tenant?: Parameters<typeof showD
   }
 }
 
-export function TicketPage({ can }: { can: (domain: string, operation: string) => boolean }) {
+export function TicketPage({ tenantId, can }: { tenantId: string; can: (domain: string, operation: string) => boolean }) {
   const { ticketId = '' } = useParams()
   const navigate = useNavigate()
   const tenant = useFmt()
@@ -313,6 +314,7 @@ export function TicketPage({ can }: { can: (domain: string, operation: string) =
         </section>
         <div className="stack">
           {ticket.status === 'done' && <Finished ticket={ticket} on={(loaded.steps.find((s) => s.kind === 'done')?.data as { done_on?: string } | undefined)?.done_on} can={can} />}
+          <TicketPhotos key={ticketId} tenantId={tenantId} ticketId={ticketId} canAdd={ticket.actions.includes('comment')} version={version} onChange={() => setVersion((n) => n + 1)} />
           <section className="card history">
             <h2>{d.timeline.title}</h2>
             {ticket.actions.includes('comment') && (

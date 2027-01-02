@@ -217,6 +217,12 @@ insert into public.ticket (id, tenant_id, ticket_no, ticket_type, asset_id, titl
 select id, tenant_id, 999999, 'request', id, 'row', 'low' from public.asset where name in ('a-row', 'b-row');
 insert into public.ticket_event (tenant_id, ticket_id, asset_id, kind)
 select tenant_id, id, asset_id, 'opened' from public.ticket where title = 'row';
+-- 12.12: one photo on that ticket, stored first like 3.6.
+insert into storage.objects (bucket_id, name, metadata)
+select 'attachments', k.tenant_id || '/ticket/' || k.id || '/' || k.id, '{"size": 1, "mimetype": "image/jpeg"}'
+from public.ticket k where k.title = 'row';
+insert into public.ticket_attachment (id, tenant_id, ticket_id, file_name)
+select k.id, k.tenant_id, k.id, 'row' from public.ticket k where k.title = 'row';
 select is(array(select name from tenant_table where pg_temp.count_rows(name, $$tenant_id = '00000000-0000-0000-0000-00000000000b'$$) = 0 order by 1),
           '{}', 'every public tenant_id table holds tenant B rows to hide');
 -- One test per tenant A user, each acting as that user over every table. Plain queries, so RLS decides.

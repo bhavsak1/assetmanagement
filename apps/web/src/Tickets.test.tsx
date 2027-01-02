@@ -68,7 +68,7 @@ const render = (url: string, can: (d: string, o: string) => boolean = () => fals
       <MemoryRouter initialEntries={[url]}>
         <Routes>
           <Route path="/tickets" element={<TicketsPage />} />
-          <Route path="/tickets/:ticketId" element={<TicketPage can={can} />} />
+          <Route path="/tickets/:ticketId" element={<TicketPage tenantId="tn1" can={can} />} />
           <Route path="/tickets/:ticketId/vendor-email" element="the email page" />
         </Routes>
       </MemoryRouter>,
@@ -114,7 +114,7 @@ test.each([
 
 test('the page shows only the buttons the database allows, and says who and what', async () => {
   await render('/tickets/t127')
-  expect(buttons()).toEqual([t.assetDetail.more, a.refuse, a.start, t.ticket.timeline.add])
+  expect(buttons()).toEqual([t.assetDetail.more, a.refuse, a.start, t.photos.take, t.photos.choose, t.ticket.timeline.add])
   const text = container.textContent
   for (const part of ['T-127', 'Oil leak 127', 'Compressor 02', 'Pune mechanical', 'Ravi', 'Divya', 'Asha', 'Meera']) expect(text).toContain(part)
   expect(container.querySelector('a[href="/assets/a1"]')).not.toBeNull()
@@ -198,7 +198,7 @@ test('somebody was faster: the dialog closes, the page says so and shows the tic
   expect(dialog()).toBeNull()
   expect(container.querySelector('[role=alert]')!.textContent).toBe(t.ticket.errors.changed)
   expect(container.querySelector('h1')!.textContent).toContain(t.tickets.statuses.cancelled)
-  expect(buttons()).toEqual([t.ticket.timeline.add])
+  expect(buttons()).toEqual([t.photos.take, t.photos.choose, t.ticket.timeline.add])
 })
 
 test('a change of priority does not send the title', async () => {

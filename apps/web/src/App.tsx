@@ -498,7 +498,7 @@ export function App() {
         <Route path="/assets/new" element={<AssetFormPage tenantId={tenantId ?? ''} can={can} />} />
         <Route path="/assets/:assetId/edit" element={<AssetFormPage tenantId={tenantId ?? ''} can={can} />} />
         <Route path="/tickets" element={<TicketsPage />} />
-        <Route path="/tickets/:ticketId" element={<TicketPage can={can} />} />
+        <Route path="/tickets/:ticketId" element={<TicketPage tenantId={tenantId ?? ''} can={can} />} />
         <Route path="/tickets/:ticketId/vendor-email" element={<VendorEmailPage />} />
         <Route path="/maintenance" element={<MaintenancePage tenantId={tenantId ?? ''} can={can} />} />
         <Route path="/categories" element={<CategoriesPage tenantId={tenantId ?? ''} canManage={can('category_config', 'manage')} />} />
@@ -514,7 +514,7 @@ export function App() {
         <Route path="/security" element={<SecurityPage tenantId={tenantId ?? ''} canView={can('users_security', 'view')} canManage={can('users_security', 'manage')} canViewKeys={can('api_keys', 'view')} canManageKeys={can('api_keys', 'manage')} />} />
         <Route path="/assets/:assetId" element={<AssetDetailPage can={can} />} />
         <Route path="/assets/:assetId/label" element={<AssetLabelPage />} />
-        <Route path="/assets/:assetId/report" element={<ReportProblemPage canReport={can('ticket', 'create')} />} />
+        <Route path="/assets/:assetId/report" element={<ReportProblemPage tenantId={tenantId ?? ''} canReport={can('ticket', 'create')} />} />
         <Route path="/q/:assetId" element={<ScanPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { t } from './i18n'
+import { AddPhotos, MAX_PHOTOS, PickedPhotos, usePicked, type Picked } from './Photos'
 import { supabase } from './supabase'
 import type { Ticket } from './Ticket'
 import { personName, ticketNo } from './Tickets'
@@ -20,7 +21,7 @@ const kinds = ['breakdown', 'request'] as const
 // disposed, no right, or out of scope: sending again does not help.
 const reportError = (e: { code?: string }) => (['22023', '42501', 'P0002'].includes(e.code ?? '') ? r.notAllowed : r.failed)
 
-export function ReportProblemPage({ canReport }: { canReport: boolean }) {
+export function ReportProblemPage({ tenantId, canReport }: { tenantId: string; canReport: boolean }) {
   const { assetId = '' } = useParams()
   const [loaded, setLoaded] = useState<Loaded>()
   const [kind, setKind] = useState<(typeof kinds)[number]>('breakdown')
@@ -29,6 +30,7 @@ export function ReportProblemPage({ canReport }: { canReport: boolean }) {
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
+  const photos = usePicked()
   const [sent, setSent] = useState<{ id: string; no?: number; group?: string | null }>()
 
   useEffect(() => {
@@ -64,7 +66,7 @@ export function ReportProblemPage({ canReport }: { canReport: boolean }) {
   async function send(ev: FormEvent) {
     ev.preventDefault()
     // A ref, because a second tap can come before the button is drawn as disabled.
-    if (sending.current || !title.trim()) return
+    if (sending.current || photos.preparing || !title.trim()) return
     sending.current = true
     setBusy(true)
     setError(undefined)
@@ -75,6 +77,8 @@ export function ReportProblemPage({ canReport }: { canReport: boolean }) {
       const row = data?.[0]
       // The rules picked the group (12.7). Null: none fitted.
       setSent({ id, no: row?.ticket_no, group: row && (row.assignment_group?.name ?? null) })
+      // 12.12: after the ticket, so a photo that fails never costs the report. Not awaited: Sent shows at once.
+      void photos.send(photos.picked, tenantId, id)
     } else setError(reportError(error ?? {}))
     setBusy(false)
     sending.current = false
@@ -102,6 +106,7 @@ export function ReportProblemPage({ canReport }: { canReport: boolean }) {
             {heading}
           </h1>
           <p>{sent.group === undefined ? r.sentLine : sent.group === null ? r.sentNoGroup : r.sentGroup.replace('{group}', sent.group)}</p>
+          <SentPhotos picked={photos.picked} onRetry={(p) => void photos.send([p], tenantId, sent.id)} />
           {/* replace: Back on the phone must not open an empty form. */}
           <div className="ticket-actions">
             <Link className="btn" to={back} replace>
@@ -147,13 +152,32 @@ export function ReportProblemPage({ canReport }: { canReport: boolean }) {
                   {r.details}
                   <textarea name="details" rows={3} value={details} maxLength={4000} onChange={(ev) => setDetails(ev.target.value)} />
                 </label>
+                <div className="legend" id="report-photos">
+                  {r.photos}
+                </div>
+                <div role="group" aria-labelledby="report-photos">
+                  {photos.error && (
+                    <p className="login-error" role="alert">
+                      {photos.error}
+                    </p>
+                  )}
+                  <PickedPhotos picked={photos.picked} onRemove={(p) => photos.drop(p.id)} />
+                  <p className="muted photo-note" role="status">
+                    {photos.preparing ? t.photos.preparing : ''}
+                  </p>
+                  {photos.picked.length < MAX_PHOTOS ? (
+                    <AddPhotos busy={busy || photos.preparing} onFiles={(files) => void photos.add(files, MAX_PHOTOS - photos.picked.length)} />
+                  ) : (
+                    <p className="muted">{t.photos.full.replace('{n}', String(MAX_PHOTOS))}</p>
+                  )}
+                </div>
                 {error && (
                   <p className="login-error" role="alert">
                     {error}
                   </p>
                 )}
                 <div className="ticket-actions">
-                  <button className="btn btn-main" type="submit" disabled={busy || !title.trim()}>
+                  <button className="btn btn-main" type="submit" disabled={busy || photos.preparing || !title.trim()}>
                     {r.send}
                   </button>
                 </div>
@@ -163,6 +187,24 @@ export function ReportProblemPage({ canReport }: { canReport: boolean }) {
         </>
       )}
     </div>
+  )
+}
+
+// How the photos are doing after the ticket was sent. A failed one can be tried again; the ticket stays as it is.
+function SentPhotos({ picked, onRetry }: { picked: Picked[]; onRetry: (p: Picked) => void }) {
+  if (picked.length === 0) return null
+  const failed = picked.filter((p) => p.state === 'failed').length
+  const going = picked.some((p) => p.state === 'sending')
+  return (
+    <>
+      <p role="status">{going ? r.photosGoing : failed ? '' : r.photosSent}</p>
+      {!going && failed > 0 && (
+        <p className="login-error" role="alert">
+          {r.photosFailed}
+        </p>
+      )}
+      <PickedPhotos picked={picked} onRetry={going ? undefined : onRetry} />
+    </>
   )
 }
 
