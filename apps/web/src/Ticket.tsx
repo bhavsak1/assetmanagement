@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { More } from './AssetDetail'
 import { bestLine } from './Coverage'
 import { Overlay } from './Dialog'
@@ -25,7 +25,7 @@ export type Ticket = Nullable<
 export type Step = Nullable<Fn['ticket_timeline']['Returns'][number], 'actor_user_id' | 'actor_name' | 'note' | 'to_name'>
 type Line = Fn['asset_coverage']['Returns'][number]
 type Place = { id: string; parent_id: string | null; name: string }
-export type Action = 'take' | 'assign' | 'move' | 'start' | 'hold' | 'resume' | 'finish' | 'refuse' | 'edit' | 'cancel' | 'reopen'
+export type Action = 'take' | 'assign' | 'move' | 'start' | 'hold' | 'resume' | 'finish' | 'refuse' | 'edit' | 'cancel' | 'reopen' | 'email_vendor'
 type Values = { person: string; group: string; reason: string; title: string; priority: string }
 
 const d = t.ticket
@@ -43,12 +43,13 @@ export function layout(x: Pick<Ticket, 'status' | 'assignment_group_id'> & { act
   if (!x.assignment_group_id) first.push('move')
   const main = first.find(can)
   // Somebody who reported the ticket and does not work on tickets has Cancel only: no menu for one item.
-  const more = can('move') ? (['assign', 'move', 'edit', 'cancel'] as const).filter((a) => can(a) && a !== main && (a !== 'assign' || working)) : []
-  const plain = (['assign', 'take', 'start', 'refuse', 'hold', 'cancel'] as const).filter((a) => can(a) && a !== main && !(more as Action[]).includes(a))
+  const more = can('move') ? (['assign', 'move', 'edit', 'email_vendor', 'cancel'] as const).filter((a) => can(a) && a !== main && (a !== 'assign' || working) && (a !== 'email_vendor' || can('assign'))) : []
+  // Email vendor is a button for the person who has the ticket, and in the menu for a lead (12.11).
+  const plain = (['email_vendor', 'assign', 'take', 'start', 'refuse', 'hold', 'cancel'] as const).filter((a) => can(a) && a !== main && !(more as Action[]).includes(a))
   return { main, plain, more }
 }
 
-function send(a: Exclude<Action, 'finish'>, x: Ticket, v: Values) {
+function send(a: Exclude<Action, 'finish' | 'email_vendor'>, x: Ticket, v: Values) {
   const p_ticket_id = x.id
   switch (a) {
     case 'take':
@@ -97,10 +98,12 @@ export function stepText(s: Step, type: string, tenant?: Parameters<typeof showD
     // 12.10: the timer, not a refusal.
     : data.reason === 'late' ? 'backupLate'
     : data.to_due ? 'dueMoved'
+    // 12.11: no name for somebody who may not see vendors.
+    : s.kind.startsWith('vendor_') && !s.to_name ? `${s.kind}_unnamed`
     : s.kind === 'reopened' && !s.actor_user_id ? 'reopenedAuto'
     : s.kind
   // The system cancels the next ticket of a service when an undo reopens the one before it.
-  const title = (data.reopened_no ? l.cancelledForReopened.replace('{no}', ticketNo(Number(data.reopened_no))) : ((l as Record<string, string>)[key] ?? key))
+  const title = (data.reopened_no ? l.cancelledForReopened.replace('{no}', ticketNo(Number(data.reopened_no))) : ((l as unknown as Record<string, string>)[key] ?? key))
     .replace('{who}', personName(s.actor_user_id, s.actor_name))
     .replace('{to}', s.to_name ?? t.settings.groups.left)
   const change = (field: string, from?: string | null, to?: string | null) =>
@@ -108,15 +111,17 @@ export function stepText(s: Step, type: string, tenant?: Parameters<typeof showD
   const prio = (p?: string | null) => (p ? t.tickets.priorities[p as keyof typeof t.tickets.priorities] : p)
   // 12.7: what gave a new ticket its group. Nothing for a ticket with no group, or from before the rules.
   const route = s.kind === 'opened' && s.to_name ? [(data.rule_id ? l.byRule : l.byDefault).replace('{to}', s.to_name)] : []
+  const why = s.kind === 'vendor_email_failed' ? [l.vendorEmailWhy[data.reason as keyof typeof l.vendorEmailWhy] ?? l.vendorEmailWhy.failed] : []
   return {
     title,
-    lines: [...route, ...(s.note ? [s.note] : []), ...change(d.dialog.edit.name, data.from_title, data.to_title), ...change(t.tickets.priority, prio(data.from_priority), prio(data.to_priority)),
+    lines: [...route, ...why, ...(s.note ? [s.note] : []), ...change(d.dialog.edit.name, data.from_title, data.to_title), ...change(t.tickets.priority, prio(data.from_priority), prio(data.to_priority)),
       ...(data.from_due && data.to_due ? change(l.dueDate, showDate(data.from_due, tenant), showDate(data.to_due, tenant)) : [])],
   }
 }
 
 export function TicketPage({ can }: { can: (domain: string, operation: string) => boolean }) {
   const { ticketId = '' } = useParams()
+  const navigate = useNavigate()
   const tenant = useFmt()
   const [loaded, setLoaded] = useState<{ id: string; ticket?: Ticket; steps: Step[]; error: boolean; at: number }>()
   const [version, setVersion] = useState(0)
@@ -184,6 +189,7 @@ export function TicketPage({ can }: { can: (domain: string, operation: string) =
       setError(undefined)
       return setDialog(a)
     }
+    if (a === 'email_vendor') return void navigate(`/tickets/${ticketId}/vendor-email`)
     if (a === 'finish') return
     void run(send(a, ticket!, { person: '', group: '', reason: '', title: '', priority: '' })).then((text) => text && setError(text))
   }
@@ -351,7 +357,7 @@ export function TicketPage({ can }: { can: (domain: string, operation: string) =
           }}
         />
       )}
-      {dialog && dialog !== 'finish' && <TicketDialog action={dialog} ticket={ticket} busy={busy} onClose={() => setDialog(undefined)} onSend={(v) => run(send(dialog, ticket, v))} />}
+      {dialog && dialog !== 'finish' && dialog !== 'email_vendor' && <TicketDialog action={dialog} ticket={ticket} busy={busy} onClose={() => setDialog(undefined)} onSend={(v) => run(send(dialog, ticket, v))} />}
     </>
   )
 }
@@ -468,7 +474,7 @@ function FinishDialog({ ticket, can, onClose, onDone }: { ticket: Ticket; can: (
 }
 
 // One dialog for the six actions that ask something first. A refusal that can be put right shows here and keeps the text.
-function TicketDialog(props: { action: Exclude<Action, 'finish'>; ticket: Ticket; busy: boolean; onClose: () => void; onSend: (v: Values) => Promise<string | undefined> }) {
+function TicketDialog(props: { action: Exclude<Action, 'finish' | 'email_vendor'>; ticket: Ticket; busy: boolean; onClose: () => void; onSend: (v: Values) => Promise<string | undefined> }) {
   const { action, ticket, busy } = props
   const [v, setV] = useState<Values>({ person: '', group: '', reason: '', title: ticket.title, priority: ticket.priority })
   // Who or which group can take the ticket; undefined while it loads.

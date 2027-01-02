@@ -69,6 +69,7 @@ const render = (url: string, can: (d: string, o: string) => boolean = () => fals
         <Routes>
           <Route path="/tickets" element={<TicketsPage />} />
           <Route path="/tickets/:ticketId" element={<TicketPage can={can} />} />
+          <Route path="/tickets/:ticketId/vendor-email" element="the email page" />
         </Routes>
       </MemoryRouter>,
     ),
@@ -101,6 +102,8 @@ test.each([
   ['engineer, in progress', 'in_progress', 'g1', 'comment finish hold move', 'finish', 'hold', 'move'],
   ['in progress, may not add a service record', 'in_progress', 'g1', 'comment hold move', undefined, 'hold', 'move'],
   ['lead, on hold', 'on_hold', 'g1', 'assign cancel comment edit move resume', 'resume', '', 'assign move edit cancel'],
+  ['engineer, in progress, with cover', 'in_progress', 'g1', 'comment email_vendor finish hold move', 'finish', 'email_vendor hold', 'move'],
+  ['lead, in progress, with cover', 'in_progress', 'g1', 'assign cancel comment edit email_vendor finish hold move', 'finish', 'hold', 'assign move edit email_vendor cancel'],
   ['lead, cancelled', 'cancelled', 'g1', 'comment reopen', 'reopen', '', ''],
   ['anyone, done', 'done', 'g1', 'comment', undefined, '', ''],
   ['auditor', 'new', 'g1', '', undefined, '', ''],
@@ -115,10 +118,22 @@ test('the page shows only the buttons the database allows, and says who and what
   const text = container.textContent
   for (const part of ['T-127', 'Oil leak 127', 'Compressor 02', 'Pune mechanical', 'Ravi', 'Divya', 'Asha', 'Meera']) expect(text).toContain(part)
   expect(container.querySelector('a[href="/assets/a1"]')).not.toBeNull()
-  // Finish comes after Start.
+  // Finish comes after Start. Email vendor needs cover, and the database did not offer it.
   expect(text).not.toMatch(/Finish|Email vendor/)
   await press(t.assetDetail.more)
   expect(buttons(container.querySelector('.more-menu')!)).toEqual([a.move])
+})
+
+test('Email vendor opens its page, and the timeline keeps the vendor name from who may not see vendors', async () => {
+  db.results.ticket_detail = { data: [{ ...ticket, status: 'on_hold', actions: ['comment', 'email_vendor', 'move', 'resume'] }], error: null }
+  await render('/tickets/t127')
+  await press(a.email_vendor)
+  expect(container.textContent).toBe('the email page')
+  const step = { kind: 'vendor_emailed', actor_user_id: 'ravi', actor_name: 'Ravi', to_name: 'Atlas Service', data: {}, note: null } as unknown as Step
+  expect(stepText(step, 'breakdown').title).toBe('Ravi emailed the vendor, Atlas Service')
+  expect(stepText({ ...step, to_name: null } as Step, 'breakdown').title).toBe('Ravi emailed the vendor')
+  const failed = { ...step, kind: 'vendor_email_failed', actor_user_id: null, actor_name: null, to_name: null, data: { reason: 'closed' } } as unknown as Step
+  expect(stepText(failed, 'breakdown')).toEqual({ title: t.ticket.timeline.vendor_email_failed_unnamed, lines: [t.ticket.timeline.vendorEmailWhy.closed] })
 })
 
 test('a reader without rights gets no buttons and no comment box', async () => {

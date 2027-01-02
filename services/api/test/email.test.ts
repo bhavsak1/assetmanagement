@@ -35,6 +35,7 @@ test('render: plain text lines in the tenant date format, control characters str
 
 test('formatDate', () => {
   assert.equal(formatDate('2026-03-04', 'MM/dd/yyyy'), '03/04/2026');
+  assert.equal(formatDate('2026-03-04', 'dd MMM yyyy'), '04 Mar 2026');
   assert.equal(formatDate(null, 'dd-MM-yyyy'), '');
 });
 
@@ -71,10 +72,10 @@ To stop these emails, turn off "Email me alerts and tickets" on that page.
 });
 
 test('ticket email: the words for the 12.10 events', () => {
-  const m = renderTickets({ ...claimed, lines: [ticket('ticket.fix_missed', 1), ticket('ticket.respond_missed', 2), ticket('ticket.unassigned', 3)] }, '');
+  const m = renderTickets({ ...claimed, lines: [ticket('ticket.fix_missed', 1), ticket('ticket.respond_missed', 2), ticket('ticket.unassigned', 3), ticket('ticket.vendor_email_failed', 4)] }, '');
   assert.deepEqual(m.text.split('\n').filter((l) => l.startsWith('- ')), [
     '- Late to fix: T-1 Oil leak, Press (P-7)', '- Nobody has it in time: T-2 Oil leak, Press (P-7)',
-    '- Needs a new person, the last one left: T-3 Oil leak, Press (P-7)']);
+    '- Needs a new person, the last one left: T-3 Oil leak, Press (P-7)', '- Vendor email not sent: T-4 Oil leak, Press (P-7)']);
 });
 
 test('ticket email: 500 tickets are 20 lines and a count', () => {
@@ -108,6 +109,7 @@ function queues(summaries: string[], tickets: string[]) {
   const query = (async (text: string, values: unknown[] = []) => {
     const row = (id: string) => ({ ...claimed, id, email: id, lines: [ticket('ticket.opened', 1)] });
     if (text.includes('claim_emails')) return { rows: summaries.splice(0).map(row) };
+    if (text.includes('claim_vendor_email')) return { rows: [] }; // vendor-email.test.ts tests these
     if (text.includes('claim_ticket_email')) return { rows: tickets.splice(0, 1).map(row) };
     done.push(`${/finish_\w+/.exec(text)![0]} ${String(values[0])} ${text.includes('null, $2') ? 'failed' : 'sent'}`);
     return { rows: [] };
@@ -153,7 +155,7 @@ test('/jobs/email: 401 without a valid token, runs the job with one; absent when
   let runs = 0;
   const app = buildApp({
     verify: async () => null, withUser: async () => { throw new Error('unused'); },
-    jobs: { verify: async (t) => t === 'good', email: async () => { runs++; return { sent: 1, failed: 0, failures: [] }; } },
+    jobs: { verify: async (t) => t === 'good', email: async () => { runs++; return { sent: 1, failed: 0, failures: [] }; }, vendor: async () => null },
   });
   assert.equal((await app.inject({ method: 'POST', url: '/jobs/email' })).statusCode, 401);
   assert.equal((await app.inject({ method: 'POST', url: '/jobs/email', headers: { authorization: 'Bearer bad' } })).statusCode, 401);

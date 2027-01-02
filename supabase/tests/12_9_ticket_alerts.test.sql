@@ -315,7 +315,7 @@ select is_empty($$select 1 from public.notification where payload ->> 'title' = 
 select pg_temp.back();
 select is(array(select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                 where n.nspname = 'private' and exists (select 1 from aclexplode(p.proacl) a where a.grantee = 'assetly_jobs'::regrole) order by 1),
-  '{claim_emails,claim_ticket_email,finish_email,finish_ticket_email}', 'assetly_jobs runs these four functions');
+  '{claim_emails,claim_ticket_email,claim_vendor_email,finish_email,finish_ticket_email,finish_vendor_email}', 'assetly_jobs runs these six functions');
 select is_empty($$select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace, unnest('{select,insert,update,delete}'::text[]) r
                   where n.nspname in ('public', 'private') and c.relkind in ('r', 'p', 'v') and has_table_privilege('assetly_jobs', c.oid, r)$$, 'and reads or writes no table');
 select is_empty($$select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace

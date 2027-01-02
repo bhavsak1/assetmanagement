@@ -1,6 +1,6 @@
 # Goal 12 design: tickets (stories 12.0 to 12.14)
 
-**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.10 (status in `stories-tracker.md`). This is the first Phase 2 goal.
+**Status:** plan accepted by the owner, 1 Jan 2027. Built so far: 12.2 to 12.11 (status in `stories-tracker.md`). This is the first Phase 2 goal.
 
 **Goal:** a ServiceNow-like ticket system tied to assets. A service close to its due date opens one ticket in the right group. The lead gives it to an engineer, the engineer finishes it on a phone, and the service history and next due date update once. Breakdowns and requests follow the same path.
 
@@ -44,7 +44,7 @@ Assigning an **engineer** by availability was in the first request. It is later 
 
 | # | Story | Question | Lean |
 |---|---|---|---|
-| L1 | 12.2 | Who may change groups, rules and SLA | Tenant Admin and Plant Manager. Planner and Auditor can look. Groups and rules: **confirmed by the owner, 1 Jan 2027**. SLA: built the same way in 12.10, to confirm |
+| L1 | 12.2 | Who may change groups, rules and SLA | Tenant Admin and Plant Manager. Planner and Auditor can look. Groups and rules: **confirmed by the owner, 1 Jan 2027**. SLA: built the same way in 12.10, **confirmed by the owner, 2 Jan 2027** |
 | L2 | 12.8 | A weekly service with 7 days' lead always has a ticket open | The ticket never opens earlier than half the interval before the due date (weekly: 3 days) |
 | L3 | 12.9 | Can a person turn ticket emails off | The existing email switch covers both, renamed "Email me alerts and tickets" |
 | L4 | 12.10 | A member leaves the company with open tickets | The job puts them back to New in the same group and alerts the lead |
@@ -96,8 +96,22 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L50 | 12.10 | The backup after a member left (L4) | The respond time starts again, and the backup gets the ticket if nobody takes it in time. A login that is switched off for a while counts as left |
 | L51 | 12.10 | A target that changes after it was missed | If the new target is still ahead, the ticket is no longer late and can be late again, with a new alert. A higher priority can make a ticket late at once: the lead and the assignee are told |
 | L52 | 12.10 | Limits for the hours | Whole hours from 1 to 2160 (90 days) |
+| L53 | 12.11 | What the sender needs, when they may not see vendors or coverage | The sender must be able to see vendors, coverage and the asset. Nobody gets a new right: the starter Technician has all three already. A custom role without them has no button. Without the right to see locations, the email leaves the location out |
+| L54 | 12.11 | A failed email and the limits | It does not use the ticket's hour, so the sender can try again at once. It does count for the day |
+| L55 | 12.11 | A sender without a usable email address | Cannot send. The page says why, because the vendor could not reply |
+| L56 | 12.11 | Is the sent text kept | No. Who, which vendor and contact, when and the status are kept. The text and the address are kept only while the email waits (23 hours at most), and nobody can read that queue. The timeline says an email went to the vendor, without the text or the note |
+| L57 | 12.11 | An asset without active cover | No button. The Coverage line on the ticket shows there is none. Somebody who opens the page by its address gets a clear message |
+| L58 | 12.11 | Sharing the 100 emails a day (with L41) | Vendor emails go first and take their place out of the 60 for ticket emails. All companies together: 20 a day. One company: 10 of them for now, and the 50 of L5 once the plan is bigger. So 20 stay free for summaries and password resets. UTC day |
+| L59 | 12.11 | When the email service does not take it | Tried again after 15 minutes, 1 hour and 4 hours, then given up. An address the service refuses is given up at once. The sender is told in the app and by email, and the timeline says it was not sent |
+| L60 | 12.11 | Something changes while an email waits | It is not sent if the ticket was closed, the contact, its address or the cover changed, or the sender left. The sender is told |
+| L61 | 12.11 | A second email while one waits | Not possible for that ticket |
+| L62 | 12.11 | The first vendor by T7 has no contact with an email | It stays picked, with a message. The sender picks another vendor. The vendor's own general email address is not used |
+| L63 | 12.11 | Vendors with special cases | An inactive vendor with active cover can be emailed. A vendor with two covers is listed once, with its best one. The last day of a cover counts as covered |
+| L64 | 12.11 | Addresses with letters outside ASCII | Not offered as a contact |
 
-L4 and L44 to L52, and L1 for SLA: built in 12.10, to confirm.
+L5 and L53 to L64: built in 12.11, to confirm.
+
+L4 and L44 to L52, and L1 for SLA: **confirmed by the owner, 2 Jan 2027**.
 
 L2 and L32 to L36: **confirmed by the owner, 2 Jan 2027**. L3 and L37 to L43: **confirmed by the owner, 2 Jan 2027**.
 
@@ -238,7 +252,8 @@ As built in 12.7 (migrations `12_7_ticket_rule` and `12_7_raise_by_rule`, tests 
 ### 4.5 Later tables
 
 - `ticket_attachment` (12.12): a copy of `service_record_attachment` with `ticket_id`.
-- `private.ticket_email` (12.9, used again in 12.11): the queue, with the same claim, retry and backoff as `notification_email`. RLS on, no policies.
+- `private.ticket_email` (12.9): the queue, with the same claim, retry and backoff as `notification_email`. RLS on, no policies.
+- `private.vendor_email` (12.11): one row per email to a vendor (§8). RLS on, no policies.
 
 ## 5. Finishing a ticket (12.6)
 
@@ -295,6 +310,7 @@ BL-1 (background jobs monitor) must cover this job too.
 | `ticket.fix_missed` (12.10) | Lead and assignee | Yes |
 | `ticket.respond_missed` (12.10): nobody had it in time and no backup can take it | Lead | Yes |
 | `ticket.unassigned` (12.10): the person who had it left (L4) | Lead | Yes |
+| `ticket.vendor_email_failed` (12.11): an email to the vendor was given up | The person who sent it | Yes |
 | `ticket.done`, `ticket.cancelled` | Reporter, unless they did it | No |
 
 - The fan-out works out the recipients from the event's payload (group, assignee, reporter, actor), checks each with `user_can(..., 'ticket', 'view', asset)` and writes `notification` rows with domain `ticket`. The plan had the action do it; this way no action changes and no list of people sits in the outbox.
@@ -307,7 +323,7 @@ As built in 12.9 (migration `12_9_ticket_alerts`, `services/api/src/email.ts`, t
 - **Who:** `private.ticket_alert_users(event)` is the one place. Leans L37 to L39 and L43 fill the gaps of the table. Nobody hears of their own action, and two roles in one person give one alert.
 - **The queue:** `private.ticket_email`, linked from `notification.ticket_email_id`. A row collects alerts until it is claimed, and is closed from then on, also after a failed send. So its text never changes under the same idempotency key, and an alert that comes during a send starts the next row.
 - **Claim:** `claim_ticket_email(daily cap)` gives one email at a time. `finish_ticket_email` has the 9.1 retries (15 min, 1 h, 4 h, 12 h, failed after 5). After a failure a person can get two emails in one run: the old one and the new one.
-- **Limits:** summaries first, then at most 60 ticket emails per UTC day (`TICKET_EMAILS_PER_DAY` in `email.ts`; raise it with the plan). When Resend answers 429, the run stops, no try is counted, and the next run goes on. Open rows keep collecting, so a day without email ends in one email per person and not in many. With more than about 40 people who get a daily summary, the free plan is too small: on such a day the summaries take the ticket emails' share. Both cases are logged (the service logs an error on a refusal, Postgres a warning at the cap).
+- **Limits:** summaries first, then at most 60 ticket emails per UTC day (`TICKET_EMAILS_PER_DAY` in `email.ts`; raise it with the plan). Since 12.11, vendor emails sent that day count in the 60 (L58). When Resend answers 429, the run stops, no try is counted, and the next run goes on. Open rows keep collecting, so a day without email ends in one email per person and not in many. With more than about 40 people who get a daily summary, the free plan is too small: on such a day the summaries take the ticket emails' share. Both cases are logged (the service logs an error on a refusal, Postgres a warning at the cap).
 - **Daily summary:** `queue_email_digests` and `claim_emails` leave domain `ticket` out. `emailed_on` is set when the alert joins an email.
 - **The text:** at most 20 tickets and "And N more". No title in the subject, and control, line-break and text-direction characters are taken out. No reason, comment or cost is in the event, so none is in the alert.
 - **Speed:** 500 new tickets for one lead: 1.4 s in one fan-out run. 500 with no group and 14 managers (7,000 alerts): 7 s. It runs in the background, every minute.
@@ -320,6 +336,19 @@ As built in 12.9 (migration `12_9_ticket_alerts`, `services/api/src/email.ts`, t
 - One template serves the preview and the send. Plain text only, cleaned as in 9.1, because titles and notes are user text.
 - Needs `replyTo` on `Mail` in `services/api/src/email.ts`.
 - OQ-31 (privacy) still applies: vendor contacts and the sender's address leave the system. Revisit before the first paying customer.
+
+As built in 12.11 (migration `12_11_vendor_email`, `renderVendor` and `sendVendorEmail` in `services/api/src/email.ts`, `apps/web/src/VendorEmail.tsx`, tests in `12_11_vendor_email.test.sql`, `services/api/test/vendor-email.test.ts` and `VendorEmail.test.tsx`):
+
+- **The browser sends only** the vendor and contact ids, the note (1,000 characters at most) and a fingerprint of the preview. The database works out the address and every fact again. If the fingerprint does not match, nothing is sent and the page shows the new text. So what the person saw is what goes out.
+- **Two routes:** `POST /tickets/:id/vendor-email/preview` and `POST /tickets/:id/vendor-email`. Both run as the user. `private.vendor_email_draft` and `private.send_vendor_email` check the tenant, the rights (L53), the ticket (`lock_ticket`), the cover and the limits.
+- **No money:** the functions never read contract value, rates or cost. A test reads the function text and another puts a value on the contract.
+- **The queue is its own table,** `private.vendor_email`, and not `ticket_email` as planned. That one groups alerts per person, and this one is one email to somebody outside. RLS on, no policies, no grants. `facts` holds the text and address while the email waits and is emptied after.
+- **Send:** the row is saved first, then sent at once. If that fails, `/jobs/email` (every 15 minutes) tries again, before the summaries. The row id is the idempotency key. Resend forgets a key after 24 hours, so nothing is tried after 23. That is why it is never sent twice.
+- **Limits** sit in `private.vendor_email_limits()`: change them there with the plan. One lock per ticket and one for the day keep two taps, or two people, to one email.
+- **Timeline:** `vendor_emailed` when it really went, by the sender. `vendor_email_failed` by the system when it was given up. The vendor's name is shown only to people who may see vendors. The address is never there.
+- **Status and clocks** do not change. A ticket on hold can send too.
+- **Date format:** `formatDate` printed "dd MMM yyyy" as "02M" since 9.1. Fixed here, as the vendor sees it.
+- **OQ-31 stays postponed.** What leaves the system is the list above, to Resend and to the vendor.
 
 ## 9. Plain-English rules (12.13)
 
