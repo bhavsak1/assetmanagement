@@ -3,18 +3,16 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { TenantFmt } from './format'
 import { t } from './i18n'
 import { VendorEmailPage } from './VendorEmail'
 
-vi.mock('./supabase', () => {
-  const q: Record<string, unknown> = {}
-  for (const m of ['select', 'eq', 'is', 'order']) q[m] = () => q
-  q.then = (resolve: (x: unknown) => void) => Promise.resolve({ data: [{ time_zone: 'Asia/Kolkata', default_currency: 'INR' }], error: null }).then(resolve)
-  return { supabase: { from: () => q, auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) } } }
-})
+vi.mock('./supabase', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: { access_token: 'tok' } } }) } } }))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 const v = t.vendorEmail
+// The shell gives the page these settings. The zone is not the one of the CI machine.
+const tenant = { locale: 'en-IN', date_format: 'dd MMM yyyy', time_zone: 'Asia/Kolkata' }
 type Body = Record<string, string | undefined>
 const atlas = { id: 'v1', name: 'Atlas Service', coverage_type: 'warranty', contacts: [{ id: 'c1', name: 'Nisha', email: 'nisha@atlas.example', is_primary: true }, { id: 'c2', name: 'Om', email: 'om@atlas.example', is_primary: false }] }
 const zen = { id: 'v2', name: 'Zen Care', coverage_type: 'amc', contacts: [] }
@@ -58,11 +56,13 @@ const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeA
 async function open() {
   await act(async () =>
     root.render(
-      <MemoryRouter initialEntries={['/tickets/t127/vendor-email']}>
-        <Routes>
-          <Route path="/tickets/:ticketId/vendor-email" element={<VendorEmailPage />} />
-        </Routes>
-      </MemoryRouter>,
+      <TenantFmt value={tenant}>
+        <MemoryRouter initialEntries={['/tickets/t127/vendor-email']}>
+          <Routes>
+            <Route path="/tickets/:ticketId/vendor-email" element={<VendorEmailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </TenantFmt>,
     ),
   )
   await wait(0)

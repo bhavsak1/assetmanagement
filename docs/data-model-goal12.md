@@ -109,7 +109,7 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L63 | 12.11 | Vendors with special cases | An inactive vendor with active cover can be emailed. A vendor with two covers is listed once, with its best one. The last day of a cover counts as covered |
 | L64 | 12.11 | Addresses with letters outside ASCII | Not offered as a contact |
 
-L5 and L53 to L64: built in 12.11, to confirm.
+L5 and L53 to L64: **confirmed by the owner, 2 Jan 2027**.
 
 L4 and L44 to L52, and L1 for SLA: **confirmed by the owner, 2 Jan 2027**.
 
