@@ -397,6 +397,7 @@ As built in 12.11 (migration `12_11_vendor_email`, `renderVendor` and `sendVendo
 
 As built (12.13, leans L76 to L84):
 
+- **Every field is required in the model's answer, `null` when the sentence does not say it.** On staging (2 Jan 2027) the first version had optional fields, and the model left them all out, so the form stayed empty.
 - **The model gets the sentence only.** No category, location or group name is sent to it. The sentence is passed as data, and the instructions say so.
 - **Code decides** (`services/api/src/ticket-rule.ts`): every value is checked against what a rule can have, and names are matched among what the admin can see, in a read-only transaction. A name that is not in the sentence is refused. Text the model made up is never shown; the whole sentence is shown instead.
 - **Every part that is not used is listed**, with the reason: not found, only lookalikes, more than one match, switched off, not a possible value, for planned tickets only, not supported, or a second rule.
