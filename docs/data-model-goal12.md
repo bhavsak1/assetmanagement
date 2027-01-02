@@ -81,7 +81,7 @@ Assigning an **engineer** by availability was in the first request. It is later 
 | L35 | 12.8 | A paused service is active again | Its ticket goes back to New in the group it had, with nobody on it. With the switch off it comes back only by hand |
 | L36 | 12.8 | Where the ticket shows | A Ticket column after Status on Maintenance (the screens draw it last, where it would be off a laptop screen). Not on the asset page |
 
-L2 and L32 to L36: to confirm with 12.8.
+L2 and L32 to L36: **confirmed by the owner, 2 Jan 2027**.
 
 L6 to L31: **confirmed by the owner, 1 Jan 2027**.
 
